@@ -1150,7 +1150,16 @@
       return {
         busy: false, sessionId: '', sessions: [], models: [], currentModel: '',
         deleting: {}, messages: [], inputText: '', todos: [], runId: '',
-        commands: [], cmdOpen: false, cmdIdx: -1,
+        // 静态命令列表，硬编码避免每次页面加载都发一个请求（原 commands fend 已删）
+        commands: [
+          { name: 'new', description: 'start a new session' },
+          { name: 'clear', description: 'clear chat display (keep current session)' },
+          { name: 'compact', description: 'compact context to reduce token usage' },
+          { name: 'session', description: 'open session panel, or /session <id> to load one' },
+          { name: 'model', description: 'switch model (use /model <model>)' },
+          { name: 'theme', description: 'open theme selector' },
+          { name: 'help', description: 'list commands' }
+        ], cmdOpen: false, cmdIdx: -1,
         histList: [], histIdx: -1, histDraft: '',
         sessionPanelOpen: false, sessionNavIdx: 0, dropdown: '',
         notifyMsg: '', notifyShow: false, notifyType: 'error', loading: false,
@@ -1690,24 +1699,19 @@
           self.showNotify('set workspace error: ' + e.message, 'error')
         })
       },
+      // 只拉会话列表。models/workspace/favorites 已移出：低频变化的数据各自在专属场景拉取
       loadSessions() {
         const self = this
         this.loading = true
-        return Promise.all([
-          this.fetchFend('models', {}, 15000).catch((e) => { self.showNotify('models: ' + e.message, 'error'); return { models: [] } })
-        ]).then((results) => {
-          self.models = (results[0] && results[0].models) || []
-          // Load favorite models in background (non-blocking)
-          self.fetchFend('store_get', { key: 'pi_favorite_models' }).then(stored => {
-            self.favoriteModels = Array.isArray(stored) ? stored : (stored ? JSON.parse(stored) : [])
-          }).catch(() => { self.favoriteModels = [] })
-          return self.fetchFend('pi_sessions', {}, 8000).catch((e) => { self.showNotify('pi sessions: ' + e.message, 'error'); return { sessions: [] } })
-        }).then((oc) => {
+        return this.fetchFend('pi_sessions', {}, 8000).catch((e) => { self.showNotify('pi sessions: ' + e.message, 'error'); return {} }).then((oc) => {
           if (oc && oc.sessions) self.sessions = oc.sessions
-          return self.fetchFend('workspace', {}, 8000).catch(() => ({}))
-        }).then((ws) => {
-          if (ws && ws.cwd) self.workspace = ws.cwd
         }).finally(() => { self.loading = false })
+      },
+      loadModels() {
+        const self = this
+        return this.fetchFend('models', {}, 15000).then((data) => {
+          if (data && data.models) self.models = data.models
+        }).catch((e) => { self.showNotify('models: ' + e.message, 'error') })
       },
       fetchFend(key, data, timeout) {
         return fetch('', {
@@ -1732,8 +1736,12 @@
         this.dropdown = ''
         this.modelFilter = ''
         this.$nextTick(() => { this.$refs.inputEl?.focus() })
+        // 本地更新 provider 高亮，不再为切模型单独请求 providers
+        if (pidx > 0) {
+          this.currentProvider = model.slice(0, pidx)
+          this.providerList = (this.providerList || []).map((p) => Object.assign({}, p, { current: p.name === this.currentProvider }))
+        }
         this.refreshCtx()
-        this.loadProviders().catch(() => {})
         if (pidx > 0 && model.slice(0, pidx) !== 'omniroute') {
           const sel = (this.providerList || []).find((x) => x.name === model.slice(0, pidx))
           if (sel && !sel.keySet) {
@@ -1748,8 +1756,12 @@
         this.dropdown = ''
         this.modelFilter = ''
         this.$nextTick(() => { this.$refs.inputEl?.focus() })
+        const mp = this.currentModel.indexOf('/')
+        if (mp > 0) {
+          this.currentProvider = this.currentModel.slice(0, mp)
+          this.providerList = (this.providerList || []).map((p) => Object.assign({}, p, { current: p.name === this.currentProvider }))
+        }
         this.refreshCtx()
-        this.loadProviders().catch(() => {})
       },
       selectSession(id) {
         this.stopSpeak()
@@ -1759,7 +1771,6 @@
         localStorage.setItem('aichat_pi_last_session', id)
         this.dropdown = ''
         this.$nextTick(() => { this.$refs.inputEl?.focus() })
-        this.loadSessions()
         this.syncCtx(id)
         if (!(this.busy && id === prev)) this.loadSessionMessages(id)
       },
@@ -2072,12 +2083,6 @@
         const el = this.$refs.inputEl
         if (el) el.focus()
       },
-      loadCommands() {
-        const self = this
-        this.fetchFend('commands', {}, 8000).then((data) => {
-          if (data && data.ok && Array.isArray(data.commands)) self.commands = data.commands
-        }).catch(() => {})
-      },
       loadProviders() {
         const self = this
         const seq = ++this.provSeq
@@ -2341,7 +2346,7 @@
             self.showNotify('Provider ' + name + (key ? ' saved' : ' selected'), 'success')
             self.currentProvider = name
             self.providerOverlay = false
-            self.loadSessions().then(() => {
+            self.loadModels().then(() => {
               const defModel = data && data.model ? data.model : ''
               if (defModel) {
                 self.switchDefaultModel(defModel)
@@ -2406,7 +2411,7 @@
                   self.providerOverlay = false
                   const pickModel = self.omniPendingModel || (data && data.model) || ''
                   self.omniPendingModel = ''
-                  self.loadSessions().then(() => {
+                  self.loadModels().then(() => {
                     if (pickModel) self.switchDefaultModel(pickModel)
                     else self.selectModel('')
                   })
@@ -2442,7 +2447,7 @@
                 self.providerOverlay = false
                 const pickModel = self.omniPendingModel || (sav && sav.model) || ''
                 self.omniPendingModel = ''
-                self.loadSessions().then(() => {
+                self.loadModels().then(() => {
                   if (pickModel) self.switchDefaultModel(pickModel)
                   else self.selectModel('')
                 })
@@ -2545,7 +2550,7 @@
             self.currentProvider = name
             self.customOpen = false
             self.providerOverlay = false
-            self.loadSessions().then(() => {
+            self.loadModels().then(() => {
               const defModel = data.model ? data.model : ''
               if (defModel) self.switchDefaultModel(defModel)
               else self.selectModel('')
@@ -3134,13 +3139,7 @@
               self.busy = false
               self.runId = ''
               self.todos = []
-              if (!self.sessionId) {
-                self.loadSessions().then(() => {
-                  if (self.sessions.length > 0) self.selectSession(self.sessions[0].id)
-                })
-              } else {
-                self.loadSessions()
-              }
+              // 会话列表不在这里刷新：打开面板时才会拉取最新（openSessionPanel → loadSessions）
               self.scrollBottom()
               return
             }
@@ -3572,9 +3571,13 @@
         this.installOverlay = false
         this.loading = true
         const self = this
-        this.loadCommands()
         this.loadHistory()
-        this.loadSessions().then(() => {
+        // workspace / favorites 低频变化，只在页面加载时拉一次
+        this.fetchFend('workspace', {}, 8000).then((ws) => { if (ws && ws.cwd) self.workspace = ws.cwd }).catch(() => {})
+        this.fetchFend('store_get', { key: 'pi_favorite_models' }).then(stored => {
+          self.favoriteModels = Array.isArray(stored) ? stored : (stored ? JSON.parse(stored) : [])
+        }).catch(() => { self.favoriteModels = [] })
+        Promise.all([this.loadSessions(), this.loadModels()]).then(() => {
           self.loading = false
           const savedModel = localStorage.getItem('aichat_pi_last_model')
           if (savedModel && savedModel.replace(/\r/g, '') !== '') {
@@ -3601,19 +3604,11 @@
       },
       refreshCtx() {
         const self = this
-        this.fetchFend('ctxinfo', { model: this.currentModel }, 10000).then((data) => {
-          if (data && data.limit) {
-            self.ctxLimit = data.limit
-            if (data.model) self.ctxModel = data.model
-          } else {
-            // Model not in models.json (custom provider / no contextWindow) or no model selected.
-            // Do NOT silently fall back to a stale cached limit from a previous model.
-            const savedModel = localStorage.getItem('aichat_pi_ctx_model')
-            if (savedModel && !self.ctxModel) self.ctxModel = savedModel
-            if (!self.ctxLimit) self.ctxLimit = 0
-          }
-          if (self.sessionId) self.syncCtx(self.sessionId)
-        }).catch(() => {})
+        // 有会话：session_ctx 一站式返回 limit+used+model，无需单独的 ctxinfo 请求
+        if (self.sessionId) { self.syncCtx(self.sessionId); return }
+        // 无会话时无法统计 used；limit 由切会话后的 session_ctx 校准，此处不发请求
+        const savedModel = localStorage.getItem('aichat_pi_ctx_model')
+        if (savedModel && !self.ctxModel) self.ctxModel = savedModel
       },
       syncCtx(sessionId) {
         if (!sessionId) return
@@ -4522,13 +4517,6 @@ const isLocalProvider = (providerName) => {
   } catch(e) { return false }
 }
 
-$fend('ctxinfo', (data) => {
-  const modelStr = data && data.model ? data.model : ''
-  return getCtxLimit(modelStr).then((limit) => {
-    return { model: parseModel(modelStr).model || '', limit: limit }
-  })
-})
-
 const findSessionFile = (id) => {
   if (!id) return ''
   const dir = sessionDirFor(getWorkDir())
@@ -4801,17 +4789,7 @@ $fend('store_set', (data) => {
   }
 })
 
-$fend('commands', () => {
-  return { ok: true, commands: [
-    { name: 'new', description: 'start a new session' },
-    { name: 'clear', description: 'clear chat display (keep current session)' },
-    { name: 'compact', description: 'compact context to reduce token usage' },
-    { name: 'session', description: 'open session panel, or /session <id> to load one' },
-    { name: 'model', description: 'switch model (use /model <model>)' },
-    { name: 'theme', description: 'open theme selector' },
-    { name: 'help', description: 'list commands' }
-  ] }
-})
+// commands 列表已硬编码到前端（纯静态数据，不值得每次页面加载都执行一次脚本）
 
 const runProcs = {}
 // runId -> { aliveTimer, toolHeartbeat, watchdog }：模块级 registry，让 $fend('stop') 能清除 run 级定时器
