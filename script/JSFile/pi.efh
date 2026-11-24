@@ -300,9 +300,11 @@
     .reasoning-body {
       font-size: 12px; color: var(--fc2); background: transparent;
       padding: 8px 10px; border-radius: 6px; margin-top: 4px; line-height: 1.5;
-      white-space: pre-wrap; font-family: 'Cascadia Code','Fira Code','Consolas',monospace;
       max-height: 300px; overflow-y: auto;
     }
+    /* reasoning 内容按 markdown 渲染，容器不再强制等宽/预换行 */
+    .reasoning-body .stream-par { white-space: normal; font-family: inherit; }
+    .reasoning-body .stream-text { font-family: 'Cascadia Code','Fira Code','Consolas',monospace; }
     .overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 99;
       opacity: 0; pointer-events: none; transition: opacity .25s;
@@ -843,17 +845,6 @@
       <button @click="setWorkspace" :disabled="wsBusy">set</button>
     </div>
     <div class="session-list" @keydown="onSessionPanelKey" ref="sessionListEl">
-      <template v-if="pinnedSessions.length">
-        <div class="section-label">PINNED</div>
-        <div v-for="(s, i) in pinnedSessions" :key="'p'+s.id" class="session-item"
-             :class="{active: s.id===sessionId, nav: s.id===sessionFlatList()[sessionNavIdx]?.id}" :style="{opacity: deleting[s.id] ? .4 : 1}"
-             @click="selectSession(s.id)" @mouseenter="sessionNavIdx = sessionFlatList().findIndex(x => x.id === s.id)">
-          <span class="s-del" @click.stop="deleteLocalSession(s.id)" title="Delete">x</span>
-          <div class="s-time">{{ fmtTime(s.timestamp) }}</div>
-          <div class="s-prompt">{{ (s.prompt||'').substring(0,50) }}</div>
-          <div class="s-preview">{{ (s.preview||'').substring(0,60) }}</div>
-        </div>
-      </template>
       <template v-if="sessions.length">
         <div class="section-label">Pi</div>
         <div v-for="(s, i) in sessions" :key="'o'+s.id" class="session-item"
@@ -865,7 +856,7 @@
           <div class="s-preview" style="font-size:11px;color:var(--fc3)">{{ s.id }}</div>
         </div>
       </template>
-      <div v-if="!pinnedSessions.length && !sessions.length" class="session-empty">No sessions yet.<br>Send a message to start one.</div>
+      <div v-if="!sessions.length" class="session-empty">No sessions yet.<br>Send a message to start one.</div>
     </div>
   </div>
 
@@ -940,7 +931,7 @@
       <template v-else>
         <div v-for="(p, pi) in m.parts" :key="pi">
           <div v-if="p.t === 'ref'" :class="['ref', p.cls || refClass(p.c), p.running ? 'generating' : '']" :style="p.cls === 'reasoning' && p.body ? 'cursor: pointer;' : ''" @click="p.cls === 'reasoning' && p.body ? (p.open = p.open === undefined ? false : !p.open) : null">{{ p.c }}<button v-if="p.stopping" class="run-stop" disabled>Stopping…</button><button v-else-if="p.stop" class="run-stop" @click.stop="stopTool(p)" title="只停止这条命令，随后继续运行">Stop</button><span v-if="p.running" class="run-dot"></span></div>
-          <div v-if="p.t === 'ref' && p.cls === 'reasoning' && p.body && p.open !== false" class="reasoning-body" @scroll="reasoningScroll($event)" @wheel="onUserScroll" @touchstart="onUserScroll" @touchmove="onUserScroll" @mousedown="onUserScroll">{{ p.body }}</div>
+          <div v-if="p.t === 'ref' && p.cls === 'reasoning' && p.body && p.open !== false" class="reasoning-body" @scroll="reasoningScroll($event)" @wheel="onUserScroll" @touchstart="onUserScroll" @touchmove="onUserScroll" @mousedown="onUserScroll"><div v-for="(v, vi) in mdViews(p, m.streaming)" :key="vi" class="stream-par"><pre v-if="v.plain" class="stream-text">{{ v.text }}</pre><div v-else v-html="v.html"></div></div></div>
           <pre v-else-if="p.t === 'out'" class="tool-out" @scroll="onToolOutScroll($event)" @wheel="onUserScroll" @touchstart="onUserScroll" @touchmove="onUserScroll" @mousedown="onUserScroll" v-html="renderOutPart(p)"></pre>
           <template v-else-if="p.t === 'text'">
             <div v-for="(v, vi) in mdViews(p, m.streaming)" :key="vi" class="stream-par" :class="p.cls || ''">
@@ -1157,7 +1148,7 @@
   const app = Vue.createApp({
     data() {
       return {
-        busy: false, sessionId: '', sessions: [], models: [], currentModel: '', pinnedSessions: [],
+        busy: false, sessionId: '', sessions: [], models: [], currentModel: '',
         deleting: {}, messages: [], inputText: '', todos: [], runId: '',
         commands: [], cmdOpen: false, cmdIdx: -1,
         histList: [], histIdx: -1, histDraft: '',
@@ -1197,15 +1188,15 @@
     },
     computed: {
       sessionLabel() {
-        const s = this.sessions.find(function(x) { return x.id === this.sessionId }, this) || this.pinnedSessions.find(function(x) { return x.id === this.sessionId }, this)
+        const s = this.sessions.find(function(x) { return x.id === this.sessionId }, this)
         if (s) return (this.sessionTitle(s) || '').substring(0, 25)
         return this.sessionId ? this.sessionId.slice(0, 10) + '...' : 'No session'
       },
       sessionDropdownList() {
-        return this.pinnedSessions.length ? this.pinnedSessions.slice(0, 5) : this.sessions.slice(0, 10)
+        return this.sessions.slice(0, 10)
       },
       totalSessions() {
-        return this.pinnedSessions.length + this.sessions.length
+        return this.sessions.length
       },
       cleanModels() {
         const self = this
@@ -1382,8 +1373,11 @@
         return views
       },
       mdViews(p, streaming) {
-        if (!p || p.t !== 'text') return []
-        const c = (p.c || '').replace(/\r\n/g, '\n')
+        if (!p) return []
+        // reasoning 块也走 markdown 渲染（body 为内容）；其余类型不处理
+        const isReason = p.t === 'ref' && p.cls === 'reasoning'
+        if (p.t !== 'text' && !isReason) return []
+        const c = ((isReason ? p.body : p.c) || '').replace(/\r\n/g, '\n')
         // 按 part 缓存：内容/streaming 未变直接复用，避免每次重渲都拆块解析全部历史消息
         const cached = partViewCache.get(p)
         if (cached && cached.src === c && cached.streaming === streaming) return cached.views
@@ -1600,8 +1594,7 @@
         })
       },
       sessionFlatList() {
-        // 合并 pinned + sessions 作为键盘导航的统一列表
-        return [].concat(this.pinnedSessions || []).concat(this.sessions || [])
+        return this.sessions || []
       },
       sessionScrollNavIntoView() {
         this.$nextTick(() => {
@@ -1701,11 +1694,9 @@
         const self = this
         this.loading = true
         return Promise.all([
-          this.fetchFend('sessions', {}, 10000).catch((e) => { self.showNotify('sessions: ' + e.message, 'error'); return { pinned: [] } }),
           this.fetchFend('models', {}, 15000).catch((e) => { self.showNotify('models: ' + e.message, 'error'); return { models: [] } })
         ]).then((results) => {
-          self.models = (results[1] && results[1].models) || []
-          self.pinnedSessions = (results[0] && results[0].pinned) || []
+          self.models = (results[0] && results[0].models) || []
           // Load favorite models in background (non-blocking)
           self.fetchFend('store_get', { key: 'pi_favorite_models' }).then(stored => {
             self.favoriteModels = Array.isArray(stored) ? stored : (stored ? JSON.parse(stored) : [])
@@ -1783,20 +1774,6 @@
             self.scrollBottom(true)
           }
         }).catch(() => { self.switching = false })
-      },
-      deleteLocalSession(id) {
-        if (this.deleting[id]) return
-        const self = this
-        const wasCurrent = self.sessionId === id
-        if (wasCurrent && !confirm('Delete the current session?')) return
-        this.deleting[id] = true
-        this.fetchFend('delete_session', { id: id }, 10000).then(() => {
-          if (wasCurrent) self.newSession()
-          self.loadSessions()
-          self.showNotify('Session deleted', 'success')
-        }).catch((e) => {
-          self.showNotify('Delete failed: ' + e.message, 'error')
-        }).then(() => { delete self.deleting[id] })
       },
       deleteOCSession(id) {
         if (this.deleting[id]) return
@@ -3870,9 +3847,10 @@ const fetchProviderModelsRaw = (url, headers, timeout, hops) => {
 }
 
 const BAD_MODELS_KEY = 'pi_bad_models'
+// 运行时自动生成（模型挂了自动标记），无用户写入口；用 $cache 保存，重启即清空、下次重新探测
 const readBadModels = () => {
   try {
-    const v = JSON.parse($store.get(BAD_MODELS_KEY) || '{}')
+    const v = JSON.parse($cache.get(BAD_MODELS_KEY) || '{}')
     return v && typeof v === 'object' ? v : {}
   } catch(e) { return {} }
 }
@@ -3893,7 +3871,7 @@ const markBadModels = (keys) => {
   for (const k of list) {
     if (k && !bad[k] && !isFavoriteModel(k)) { bad[k] = Date.now(); changed = true }
   }
-  if (changed) { try { $store.set(BAD_MODELS_KEY, JSON.stringify(bad)) } catch(e) {} }
+  if (changed) { try { $cache.set(BAD_MODELS_KEY, JSON.stringify(bad)) } catch(e) {} }
   return changed
 }
 const reviveBadModels = (keys) => {
@@ -3902,7 +3880,7 @@ const reviveBadModels = (keys) => {
   const bad = readBadModels()
   let changed = false
   for (const k of list) { if (bad[k]) { delete bad[k]; changed = true } }
-  if (changed) { try { $store.set(BAD_MODELS_KEY, JSON.stringify(bad)) } catch(e) {} }
+  if (changed) { try { $cache.set(BAD_MODELS_KEY, JSON.stringify(bad)) } catch(e) {} }
 }
 
 // resolves {status, body} for any response; status 0 = network error/timeout
@@ -4053,13 +4031,14 @@ const fetchOmniModels = () => {
 }
 
 const getWorkDir = () => {
+  // 工作目录可随时重新设置，无持久化必要：直接用 $cache（跨请求共享），重启后回 process.cwd() 默认
   try {
-    const w = $store.get(WS_KEY)
-    if (w) return String(w)
+    const c = $cache.get(WS_KEY)
+    if (c) return String(c)
   } catch(e) {}
   try { return process.cwd() } catch(e) { return '.' }
 }
-const setWorkDir = (d) => { try { $store.set(WS_KEY, String(d)) } catch(e) {} }
+const setWorkDir = (d) => { try { $cache.set(WS_KEY, String(d)) } catch(e) {} }
 
 const agentDir = () => {
   return process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), '.pi', 'agent')
@@ -4076,7 +4055,7 @@ const readModelsJson = () => {
 const toolArg = (inp) => {
   const i = inp || {}
   let arg = i.command || i.filePath || i.path || i.url || i.pattern || i.query || i.message || ''
-  if (i.filePath) {
+  if (i.filePath || i.path) {
     const off = Number(i.offset)
     const lim = Number(i.limit)
     if (!isNaN(off) && !isNaN(lim) && lim > 0) arg += ' · L' + off + '-' + (off + lim - 1)
@@ -4276,14 +4255,14 @@ $fend('provider_save', (data) => {
           }
           writeFileJson(modelsFile(), mj)
           writeFileJson(SETTINGS_FILE(), st)
-          try { $store.set('pi_models_cache', 'null') } catch(e) {}
-          try { $store.set('pi_models_time', '0') } catch(e) {}
+          try { $cache.set('pi_models_cache', 'null') } catch(e) {}
+          try { $cache.set('pi_models_time', '0') } catch(e) {}
           resolve({ ok: true, model: String(st.defaultModel || '') })
         }).catch(() => {
           writeFileJson(modelsFile(), mj)
           writeFileJson(SETTINGS_FILE(), st)
-          try { $store.set('pi_models_cache', 'null') } catch(e) {}
-          try { $store.set('pi_models_time', '0') } catch(e) {}
+          try { $cache.set('pi_models_cache', 'null') } catch(e) {}
+          try { $cache.set('pi_models_time', '0') } catch(e) {}
           resolve({ ok: true, model: String(st.defaultModel || '') })
         })
       })
@@ -4305,8 +4284,8 @@ $fend('provider_save', (data) => {
       st.defaultModel = preset.models[0] ? name + '/' + preset.models[0].id : undefined
       writeFileJson(modelsFile(), mj)
       writeFileJson(SETTINGS_FILE(), st)
-      try { $store.set('pi_models_cache', 'null') } catch(e) {}
-      try { $store.set('pi_models_time', '0') } catch(e) {}
+      try { $cache.set('pi_models_cache', 'null') } catch(e) {}
+      try { $cache.set('pi_models_time', '0') } catch(e) {}
       // Preset models are already saved and usable. Now try to refresh the list from the provider API.
       return new Promise((resolve) => {
         fetchModelsForApi(preset.api, preset.baseUrl, mj.providers[name].apiKey, name).then((res) => {
@@ -4329,8 +4308,8 @@ $fend('provider_save', (data) => {
                   writeFileJson(SETTINGS_FILE(), st)
                 }
                 writeFileJson(modelsFile(), fresh)
-                try { $store.set('pi_models_cache', 'null') } catch(e2) {}
-                try { $store.set('pi_models_time', '0') } catch(e2) {}
+                try { $cache.set('pi_models_cache', 'null') } catch(e2) {}
+                try { $cache.set('pi_models_time', '0') } catch(e2) {}
               }
             }
           } catch(e) {}
@@ -4376,8 +4355,8 @@ $fend('provider_custom_save', (data) => {
       st.defaultModel = name + '/' + list[0].id
       writeFileJson(modelsFile(), mj)
       writeFileJson(SETTINGS_FILE(), st)
-      try { $store.set('pi_models_cache', 'null') } catch(e) {}
-      try { $store.set('pi_models_time', '0') } catch(e) {}
+      try { $cache.set('pi_models_cache', 'null') } catch(e) {}
+      try { $cache.set('pi_models_time', '0') } catch(e) {}
       return { ok: true, model: String(st.defaultModel || '') }
     }
     if (models.length) return finishSave(models)
@@ -4440,8 +4419,8 @@ $fend('provider_delete', (data) => {
     }
     writeFileJson(modelsFile(), mj)
     writeFileJson(SETTINGS_FILE(), st)
-    try { $store.set('pi_models_cache', 'null') } catch(e) {}
-    try { $store.set('pi_models_time', '0') } catch(e) {}
+    try { $cache.set('pi_models_cache', 'null') } catch(e) {}
+    try { $cache.set('pi_models_time', '0') } catch(e) {}
     return { ok: true }
   } catch(e) {
     return { ok: false, error: e.message }
@@ -4452,15 +4431,15 @@ $fend('models', async () => {
   const now = Date.now()
   const goodModels = (arr) => { const bad = readBadModels(); return (arr || []).filter((m) => m && !bad[m]) }
   let cached, cachedTime
-  try { cached = JSON.parse($store.get('pi_models_cache') || 'null') } catch(e) {}
-  try { cachedTime = Number($store.get('pi_models_time') || 0) } catch(e) {}
+  try { cached = JSON.parse($cache.get('pi_models_cache') || 'null') } catch(e) {}
+  try { cachedTime = Number($cache.get('pi_models_time') || 0) } catch(e) {}
   if (cached && now - cachedTime < 600000) return { models: goodModels(cached), cached: true }
   if (cached) {
     try {
       const list = collectConfiguredModels(readModelsJson())
       if (list.length) {
-        $store.set('pi_models_cache', JSON.stringify(list))
-        $store.set('pi_models_time', String(now))
+        $cache.set('pi_models_cache', JSON.stringify(list))
+        $cache.set('pi_models_time', String(now))
         return { models: list }
       }
     } catch(e) {}
@@ -4468,8 +4447,8 @@ $fend('models', async () => {
   }
   const list = collectConfiguredModels(readModelsJson())
   if (list.length) {
-    $store.set('pi_models_cache', JSON.stringify(list))
-    $store.set('pi_models_time', String(now))
+    $cache.set('pi_models_cache', JSON.stringify(list))
+    $cache.set('pi_models_time', String(now))
     return { models: list }
   }
   const mj = readModelsJson() || { providers: {} }
@@ -4480,8 +4459,8 @@ $fend('models', async () => {
       writeFileJson(modelsFile(), mj)
       const omniList = collectConfiguredModels(readModelsJson())
       if (omniList.length) {
-        $store.set('pi_models_cache', JSON.stringify(omniList))
-        $store.set('pi_models_time', String(now))
+        $cache.set('pi_models_cache', JSON.stringify(omniList))
+        $cache.set('pi_models_time', String(now))
         return { models: omniList }
       }
     }
@@ -4495,8 +4474,8 @@ $fend('models', async () => {
       if (m.length >= 2 && m[0] && m[1] && m[0] !== 'provider') models.push(m[0] + '/' + m[1])
     }
     if (models.length) {
-      $store.set('pi_models_cache', JSON.stringify(models))
-      $store.set('pi_models_time', String(now))
+      $cache.set('pi_models_cache', JSON.stringify(models))
+      $cache.set('pi_models_time', String(now))
       return { models: models }
     }
     return { models: goodModels(cached) }
@@ -4506,57 +4485,21 @@ $fend('models', async () => {
 })
 
 const ctxLimitMem = {}
-const CTX_STORE_KEY = 'pi_ctxlimit'
-const LEGACY_PREFIX = 'pi_ctxlimit_'
-let ctxStoreCache = null
-const ctxStoreRead = () => {
-  if (ctxStoreCache) return ctxStoreCache
-  let obj = {}
-  try {
-    const raw = $store.get(CTX_STORE_KEY)
-    if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') obj = p }
-  } catch(e) {}
-  // one-time migration: fold legacy pi_ctxlimit_<provider>_<model> files into the merged map and delete them
-  let migrated = false
-  try {
-    const storeDir = path.join(__dirname, '..', 'Store')
-    for (const f of fs.readdirSync(storeDir)) {
-      if (f.indexOf(LEGACY_PREFIX) !== 0 || f === CTX_STORE_KEY) continue
-      const k = f.slice(LEGACY_PREFIX.length)
-      const v = Number($store.get(f))
-      if (v > 0 && obj[k] === undefined) { obj[k] = v; migrated = true }
-      try { fs.unlinkSync(path.join(storeDir, f)) } catch(e) {}
-    }
-  } catch(e) {}
-  if (migrated) { try { $store.set(CTX_STORE_KEY, JSON.stringify(obj)) } catch(e) {} }
-  ctxStoreCache = obj
-  return obj
-}
-const ctxStoreWrite = (key, val) => {
-  const obj = ctxStoreRead()
-  obj[key] = val
-  ctxStoreCache = obj
-  try { $store.set(CTX_STORE_KEY, JSON.stringify(obj)) } catch(e) {}
-}
+// contextWindow 数据源只有 models.json（持久文件，OS 页缓存，开销极小），不再经 $store 中转；
+// 原 pi_ctxlimit 键已废弃：镜像冗余且 store 值会盖掉 models.json 的新配置
 const getCtxLimit = (modelStr) => {
   return new Promise((resolve) => {
     const pm = parseModel(modelStr)
     if (!pm.model || !pm.provider) return resolve(0)
     const memKey = pm.provider + '/' + pm.model
     if (ctxLimitMem[memKey] > 0) return resolve(ctxLimitMem[memKey])
-    const storeKey = pm.provider + '_' + pm.model
-    try {
-      const cached = Number(ctxStoreRead()[storeKey])
-      if (cached > 0) { ctxLimitMem[memKey] = cached; return resolve(cached) }
-    } catch(e) {}
     let limit = 0
-    let fromConf = false
     try {
       const mj = readModelsJson()
       const conf = mj && mj.providers && mj.providers[pm.provider]
       const mods = (conf && conf.models) || []
       for (const m of mods) {
-        if (m && m.id === pm.model && m.contextWindow) { limit = m.contextWindow; fromConf = true; break }
+        if (m && m.id === pm.model && m.contextWindow) { limit = m.contextWindow; break }
       }
     } catch(e) {}
     if (!limit) {
@@ -4564,9 +4507,6 @@ const getCtxLimit = (modelStr) => {
       limit = isLocalProvider(pm.provider) ? 32768 : 128000
     }
     ctxLimitMem[memKey] = limit
-    if (fromConf) {
-      try { ctxStoreWrite(storeKey, limit) } catch(e2) {}
-    }
     resolve(limit)
   })
 }
@@ -4967,8 +4907,6 @@ $fend('start', (data) => {
   const modelStr = (data.model || '').replace(/\r/g, '')
 
   let curSession = sessionId || ''
-  const MAX_RETRY = 3
-  let retryLeft = MAX_RETRY
   const MAX_SWITCH = 10
   const FREE_THRESHOLD = 6  // 超过此数量后，只切换带 "free" 字样的模型
   let switchLeft = MAX_SWITCH
@@ -5036,6 +4974,28 @@ $fend('start', (data) => {
   let compactingSince = 0
   let compactTick = null
   let compactTag = '' // 'error recovery' / 'overflow' — carried to the done line
+  // 工具结束后 → 模型下一个 delta 之间存在真空期（请求往返 + 首 token + 思考时间），
+  // 页面完全静默易被当成卡死。发一条脉冲占位行，收到任何模型活动后立即删除。
+  // 等待占位行：亮起后永久保留在消息流里（时间线标记），不做删除；
+  // 每个等待点递增 uid 独立成行；后续 ref 到达时前端 clearRunning 会自动停掉脉冲动画
+  let waitSeq = 0
+  const showWaitModelRef = () => {
+    if (streamEnded) return
+    send('ref', { content: '⏳ waiting for model…', cls: 'info retrying', uid: 'wait-' + (++waitSeq) })
+  }
+  // 重试状态行：所有重试提示共用 uid 'retry'，多次重试原地更新同一行，不再堆叠多条；
+  // 模型恢复输出后原地改成 '✓ retry ok' 收尾
+  let retryRefShown = false
+  const showRetryRef = (line, cls) => {
+    retryRefShown = true
+    send('ref', { content: line, cls: cls || 'info retrying', uid: 'retry' })
+  }
+  const clearRetryRef = (okLine) => {
+    if (!retryRefShown) return
+    retryRefShown = false
+    if (okLine) send('ref', { content: okLine, cls: 'info', uid: 'retry' })
+    else send('ref', { content: '', cls: '', uid: 'retry', remove: true })
+  }
   let watchdog = null
   let aliveTimer = null
   let toolHeartbeat = null
@@ -5092,10 +5052,10 @@ $fend('start', (data) => {
   }
   const finish = (payload) => {
     if (streamEnded) return
+    clearRetryRef()
     if (switchLeft < MAX_SWITCH && !(payload && payload.timeout)) {
       // 整个 run 成功完成才重置自动切换次数；期间的真实失败会累积计数，避免中途闪断即清零
       switchLeft = MAX_SWITCH
-      retryLeft = MAX_RETRY
       switchBudgetNotified = false
       sendRef('✓ ' + (model || 'model') + ' run completed · switch budget reset (0/' + MAX_SWITCH + ')', 'info')
     }
@@ -5114,6 +5074,7 @@ $fend('start', (data) => {
   }
   const fail = (msg) => {
     if (streamEnded) return
+    clearRetryRef()
     streamEnded = true
     if (watchdog) clearTimeout(watchdog)
     if (aliveTimer) clearInterval(aliveTimer)
@@ -5142,6 +5103,8 @@ $fend('start', (data) => {
         initShown = true
         const req = (modelStr || defModel || '').replace(/\r/g, '')
         send('init', { content: '> build · ' + (req || '...') })
+        // build 行之后再亮等待占位：覆盖 prefill + TTFT 静默期，亮起后保留
+        showWaitModelRef()
       }
       return
     }
@@ -5155,6 +5118,7 @@ $fend('start', (data) => {
       const ame = ev.assistantMessageEvent || {}
       const at = ame.type
       const ci = ame.contentIndex || 0
+      if (at === 'text_delta' || at === 'thinking_start' || at === 'thinking_delta' || at === 'toolcall_start') clearRetryRef('✓ retry ok')
       if (at === 'text_delta') {
         reasonEnd()
         if (ame.delta) send('text', { content: ame.delta })
@@ -5217,6 +5181,8 @@ $fend('start', (data) => {
       }
       if (!msg.errorMessage) {
         lastErrAt = 0   // fresh successful response — later compaction is context-driven, not error recovery
+        lastErrText = ''
+        clearRetryRef('✓ retry ok')   // 重试成功：状态行原地收尾
       } else {
         handleModelError(String(msg.errorMessage))
       }
@@ -5286,6 +5252,9 @@ $fend('start', (data) => {
       } else {
         sendRef(stopped ? '⏹ ' + tname + ' stopped' + elapsed : ((ev.isError ? '✗ ' : '✓ ') + tname + (ev.isError ? ' failed' : ' done') + elapsed), 'tool')
       }
+      // 工具（含 bash）结束后模型响应前有一段真空期：亮等待占位（保留不删），避免“卡死”观感；
+      // 工具被手动停止的场合 run 通常即将结束，不再亮占位
+      if (!stopped) showWaitModelRef()
       return
     }
     if (t === 'bash_execution_update') {
@@ -5328,7 +5297,18 @@ $fend('start', (data) => {
       if (sum) send('text', { content: '\n\n📌 Summary\n\n' + maskSecrets(sum) })
       return
     }
-    if (t === 'auto_retry_start') { autoRetryCount++; sendRef('↻ retrying…', 'info retrying'); return }
+    if (t === 'auto_retry_start') {
+      // 余额不足类错误没有重试意义：跳过 pi 内部 retry 展示，交给 handleModelError 直接切换模型
+      if (lastErrText && isNoBalance(lastErrText)) return
+      autoRetryCount++
+      showRetryRef('↻ retrying…' + (autoRetryCount > 1 ? ' (#' + autoRetryCount + ')' : ''))
+      return
+    }
+    if (t === 'auto_retry_end') {
+      // success=true：重试已连上，立即收尾重试行，不等正文；success=false 不动，让错误链接管
+      if (ev.success) clearRetryRef('✓ retry ok')
+      return
+    }
     if (t === 'agent_end' || t === 'agent_settled') {
       endRun(0, 'event')
       return
@@ -5341,7 +5321,7 @@ $fend('start', (data) => {
       // favend runtime may not see models.json (e.g. empty), but the frontend models fend
       // populates pi_models_cache (incl. --list-models fallback) — reuse that
       try {
-        const c = JSON.parse($store.get('pi_models_cache') || 'null')
+        const c = JSON.parse($cache.get('pi_models_cache') || 'null')
         if (Array.isArray(c) && c.length) {
           const bad = readBadModels()
           list = c.filter((m) => m && !bad[m])
@@ -5361,7 +5341,7 @@ $fend('start', (data) => {
     }
     if (!list.length) {
       try {
-        const c = JSON.parse($store.get('pi_models_cache') || 'null')
+        const c = JSON.parse($cache.get('pi_models_cache') || 'null')
         if (Array.isArray(c) && c.length) list = c.slice()
       } catch(e) {}
     }
@@ -5377,6 +5357,7 @@ $fend('start', (data) => {
       sendRef('⚠ auto-switch budget exhausted (' + (MAX_SWITCH - switchLeft) + '/' + MAX_SWITCH + ' used) — all fallbacks failed, run stopped, model not switched', 'info')
       return false
     }
+    clearRetryRef()   // 切换模型后由 switch 状态行接管，撤掉残留的重试行
     const gone = model || modelStr || defModel || ''
     triedModels.add(gone)
     const conf = loadCandidateModels()    // currently available (excludes bad)
@@ -5414,7 +5395,6 @@ $fend('start', (data) => {
     
     if (!next) return false
     switchLeft--  // consume one auto-switch attempt
-    retryLeft = MAX_RETRY  // fresh budget for the new model
     activeModel = next
     send('model', { model: next, removed: reason === 'removed' })  // keep frontend model selector in sync
     const shortErr = (etxt || '').split('\n')[0].slice(0, 120) || reason
@@ -5440,9 +5420,10 @@ $fend('start', (data) => {
     if (!etxt) return false
     return /\b(401|402|403)\b|overload|capacity|connection|unauthorized|forbidden|invalid.api.key|permission.denied|权限|未授权|鉴权|过载|连接/i.test(etxt)
   }
-  const retryDelayMs = (attemptLeft) => {
-    const tried = MAX_RETRY - attemptLeft
-    return [5000, 10000, 30000][tried - 1] || 30000
+  // 余额不足 / 欠费 / 额度耗尽类错误：充值前重试毫无意义，直接切换下一个模型
+  const isNoBalance = (etxt) => {
+    if (!etxt) return false
+    return /余额(已)?(不足|不够|用完|用尽|耗尽)|欠费|请充值|额度(已)?(不足|用完|用尽|耗尽)|无可用额度|insufficient.{0,12}(balance|quota|funds?|credit)|(balance|credit)[a-z_ \-]{0,16}(too[ _\-]?low|not[ _\-]?enough|depleted|exhausted|run[ _\-]?out)|not[ _\-]?enough[ _\-]?(balance|credit|quota|money|funds)|exceeded your current quota|quota[ _\-]?(exceeded|exhausted)|arrears/i.test(etxt)
   }
   let lastErrKey = ''      // dedupe identical (model, error) fired by different event types
   let lastErrAt2 = 0
@@ -5458,6 +5439,13 @@ $fend('start', (data) => {
     if (key === lastErrKey && Date.now() - lastErrAt2 < 4000) return
     lastErrKey = key
     lastErrAt2 = Date.now()
+    if (isNoBalance(etxt)) {
+      // 余额不足类错误：不重试，直接切换下一个模型
+      if (!switchToNextModel(etxt, 'no-balance')) {
+        if (!retrying) fail(errLine)
+      }
+      return
+    }
     let removed = false
     let goneReason = 'removed'
     if (mk && /\b(400|404|410|502)\b/.test(etxt)) {
@@ -5492,19 +5480,10 @@ $fend('start', (data) => {
       return
     }
     if (isRetryable(etxt)) {
-      if (retryLeft > 0 && switchLeft > 0) {
-        if (retrying) return           // retry relaunch already scheduled — don't stack another
-        retryLeft--
-        const attempt = MAX_RETRY - retryLeft
-        const delay = retryDelayMs(retryLeft)
-        sendRef('↻ transient error, retrying in ' + Math.round(delay / 1000) + 's… (attempt ' + attempt + '/' + MAX_RETRY + ')' + (etxt && etxt !== 'transient error' ? ' · ' + errLine : ''), 'info')
-        retrying = true
-        kickWatchdog()
-        setTimeout(() => { relaunch() }, delay)
-        return
-      }
-      // same-model retries exhausted — fall back to switching models
-      if (!switchToNextModel(etxt, 'retry')) {
+      // pi 内部 auto-retry（同 run 内重发，不写重复 prompt entry）已打满 3 次仍失败，
+      // 说明该模型/路由当前确实不可用。若再 relaunch 同一模型重试，只会重发同一个 prompt
+      // 并往 session 里堆重复 entry（后续可用模型会收到大段重复上下文）——直接切模型
+      if (!switchToNextModel(etxt, 'switch')) {
         if (!retrying) fail(errLine)
       }
       return
@@ -5517,6 +5496,7 @@ $fend('start', (data) => {
       // stopped externally: ensure front-end clears running/retrying animation
       if (isStopped()) {
         try { $ws.sse(APP_CH, JSON.stringify({ type: 'stop', runId })) } catch(e) {}
+        clearRetryRef()
       }
       return
     }
@@ -5926,16 +5906,16 @@ $fend('ensure_pi', async (data) => {
   // pi CLI 冷启动 ~2.7s（4600+ 松散文件模块图加载），缓存版本号避免每次打开页面都跑
   let r = null
   try {
-    const vcached = $store.get('pi_version_cache')
-    const vtime = Number($store.get('pi_version_time') || 0)
+    const vcached = $cache.get('pi_version_cache')
+    const vtime = Number($cache.get('pi_version_time') || 0)
     if (vcached && vtime && Date.now() - vtime < 6 * 3600 * 1000) r = { ok: true, version: vcached }
   } catch(e) {}
   if (!r) {
     r = await resolvePiVersion(1)
     if (r.ok) {
       try {
-        $store.set('pi_version_cache', r.version)
-        $store.set('pi_version_time', String(Date.now()))
+        $cache.set('pi_version_cache', r.version)
+        $cache.set('pi_version_time', String(Date.now()))
       } catch(e) {}
     }
   }
@@ -5983,8 +5963,8 @@ $fend('ensure_pi', async (data) => {
           const version = vr.ok ? vr.version : 'unknown'
           if (vr.ok) {
             try {
-              $store.set('pi_version_cache', version)
-              $store.set('pi_version_time', String(Date.now()))
+              $cache.set('pi_version_cache', version)
+              $cache.set('pi_version_time', String(Date.now()))
             } catch(e) {}
           }
           const omni = await httpGetUrl(OMNI_HOST + '/', 4000)
@@ -6091,30 +6071,8 @@ $fend('ensure_omniroute', async (data) => {
   }
 })
 
-$fend('sessions', () => {
-  try {
-    const raw = $store.get('aichat_sessions') || '[]'
-    const local = JSON.parse(raw)
-    const raw2 = $store.get('aichat_pinned_sessions') || '[]'
-    const pinned = JSON.parse(raw2)
-    return { sessions: local, pinned: pinned }
-  } catch(e) {
-    return { sessions: [], pinned: [] }
-  }
-})
-
-$fend('delete_session', (data) => {
-  if (!data || !data.id) return { ok: false }
-  try {
-    const raw = $store.get('aichat_sessions') || '[]'
-    let list = JSON.parse(raw)
-    list = list.filter((s) => { return s.id !== data.id })
-    $store.set('aichat_sessions', JSON.stringify(list))
-    return { ok: true }
-  } catch(e) {
-    return { ok: false, error: e.message }
-  }
-})
+// 旧版遗留的 aichat_sessions / aichat_pinned_sessions 存储键已废弃：
+// 会话列表现由 pi_sessions fend 直接读取 pi CLI 的 sessions 目录
 </script>
 </body>
 </html>
