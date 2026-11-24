@@ -99,6 +99,7 @@
     }
     .msg { max-width: 85%; padding: 10px 14px; border-radius: 10px; line-height: 1.7; word-break: break-word; font-size: 14px; }
     .msg.user { align-self: flex-end; background: var(--ac); color: #000; border-bottom-right-radius: 2px; }
+    .msg.user .user-text { white-space: pre-wrap; word-break: break-word; }
     .msg.assistant { align-self: flex-start; background: var(--bk2); border: 1px solid var(--bd); border-bottom-left-radius: 2px; }
     .msg.error { align-self: flex-start; background: #2d1215; border: 1px solid #5b2a2e; color: var(--del); }
     .msg .meta { font-size: 11px; color: var(--fc3); margin-top: 8px; border-top: 1px solid var(--bd); padding-top: 6px; }
@@ -524,9 +525,9 @@
     <template v-else>
     <div class="welcome" v-if="!messages.length"><b>OpenCode AI Chat</b><br>Streaming via SSE<br>Click title to view sessions</div>
     <div v-for="(m, mi) in messages" :key="mi" :class="['msg', m.role]">
-      <template v-if="m.role === 'user'">{{ m.content }}</template>
+      <template v-if="m.role === 'user'"><div class="user-text">{{ m.content }}</div></template>
       <template v-else>
-        <div v-if="m.waiting" class="ref info">sending prompt…</div>
+        <div v-if="m.waiting" class="ref info">waiting for response…</div>
         <div v-for="(p, pi) in m.parts" :key="pi">
           <div v-if="p.t === 'ref'" :class="['ref', p.cls || refClass(p.c)]">{{ p.c }}</div>
           <pre v-else-if="p.t === 'out'" class="tool-out" v-html="renderOut(p.c)"></pre>
@@ -1830,23 +1831,102 @@ const maskSecrets = (s) => {
     .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\/\s:@]*:([^@\s]+)@/gi, '$1' + SECRET_MASK + ':' + SECRET_MASK + '@')
 }
 
+const clipText = (v, n) => {
+  const s = String(v == null ? '' : v)
+  return s.length > n ? s.slice(0, n) + ' …' : s
+}
+
+// OpenCode 的 edit 工具用 camelCase；这里同时兼容旧脚本里的 snake_case。
+const editTexts = (inp) => {
+  if (!inp || typeof inp !== 'object') return null
+  const oldVal = inp.oldString != null ? inp.oldString : inp.old_string
+  const newVal = inp.newString != null ? inp.newString : inp.new_string
+  if (typeof oldVal !== 'string' && typeof newVal !== 'string') return null
+  return { old: typeof oldVal === 'string' ? oldVal : '', new: typeof newVal === 'string' ? newVal : '' }
+}
+
+// diff 行直接进 tool-out 引用块，用 ANSI 颜色区分 -/+（renderOut 会转成 span）
+const DIFF_MINUS = '\u001b[91m'
+const DIFF_PLUS = '\u001b[92m'
+const DIFF_RESET = '\u001b[0m'
+
+const toolDiffLines = (inp, prefix) => {
+  const e = editTexts(inp)
+  if (!e) return []
+  const lines = []
+  const add = (sign, text) => {
+    if (!text) return
+    const color = sign === '-' ? DIFF_MINUS : DIFF_PLUS
+    const rows = text.split('\n')
+    const max = 12
+    for (let i = 0; i < rows.length && i < max; i++) {
+      lines.push(prefix + color + sign + ' ' + maskSecrets(clipText(rows[i], 200)) + DIFF_RESET)
+    }
+    if (rows.length > max) lines.push(prefix + color + sign + ' … +' + (rows.length - max) + ' lines' + DIFF_RESET)
+  }
+  add('-', e.old)
+  add('+', e.new)
+  return lines
+}
+
 const toolArg = (inp) => {
-  const i = inp || {}
-  // skill 工具的参数为 { id: '<skill id>' }
-  let arg = i.command || i.filePath || i.path || i.url || i.pattern || i.query || i.id || ''
-  if (i.filePath) {
+  const i = (inp && typeof inp === 'object') ? inp : {}
+  const text = (v) => {
+    if (v == null) return ''
+    if (typeof v === 'string') return v
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+    return ''
+  }
+
+  // 主参数：命令/搜索内容/URL/id 优先，文件/路径放后面。
+  // 之前 path 排在 pattern 前面，导致 grep 只显示文件名，看不到搜索词。
+  const keys = ['command', 'pattern', 'query', 'url', 'id', 'filePath', 'path']
+  let primaryKey = ''
+  let primary = ''
+  for (const k of keys) {
+    const v = text(i[k])
+    if (v) { primaryKey = k; primary = v; break }
+  }
+
+  const target = text(i.filePath || i.path)
+  const readLike = primaryKey === 'path' || primaryKey === 'filePath'
+  const parts = []
+  if (primary) parts.push(clipText(primary, primaryKey === 'command' ? 140 : 120))
+  if (target && target !== primary) parts.push((readLike ? '' : 'path=') + clipText(target, 100))
+
+  // read 的 offset/limit 是行号；grep/glob 的 limit 是结果数，交给通用参数显示。
+  if (readLike && target) {
     const off = Number(i.offset)
     const lim = Number(i.limit)
-    if (!isNaN(off) && !isNaN(lim) && lim > 0) arg += ' · L' + off + '-' + (off + lim - 1)
-    else if (!isNaN(lim) && lim > 0) arg += ' · ' + lim + ' lines'
-    else if (!isNaN(off) && off > 0) arg += ' · from L' + off
+    if (!isNaN(off) && !isNaN(lim) && lim > 0) parts.push('L' + off + '-' + (off + lim - 1))
+    else if (!isNaN(lim) && lim > 0) parts.push(lim + ' lines')
+    else if (!isNaN(off) && off > 0) parts.push('from L' + off)
   }
-  if (typeof i.old_string === 'string' || typeof i.new_string === 'string') {
-    const oldLines = typeof i.old_string === 'string' && i.old_string ? i.old_string.split('\n').length : 0
-    const newLines = typeof i.new_string === 'string' && i.new_string ? i.new_string.split('\n').length : 0
-    arg += ' · -' + oldLines + '/+' + newLines
+
+  const edit = editTexts(i)
+  if (edit) {
+    const oldLines = edit.old ? edit.old.split('\n').length : 0
+    const newLines = edit.new ? edit.new.split('\n').length : 0
+    parts.push('-' + oldLines + '/+' + newLines)
   }
-  if (arg.length > 200) arg = arg.slice(0, 200) + ' …'
+
+  // execute 的 code 是 CodeMode 包装脚本，真正调用的工具在内层 toolCalls 里，
+  // 外层只显示 code=NNN chars 属于噪音，这里直接忽略。
+  // old/new 正文放到中间的 diff 行，也不在头部重复截断。
+  const skip = [primaryKey, 'filePath', 'path', 'old_string', 'new_string', 'oldString', 'newString', 'code']
+  if (readLike) skip.push('offset', 'limit')
+  const extras = []
+  for (const k of Object.keys(i)) {
+    if (skip.indexOf(k) >= 0) continue
+    const v = text(i[k])
+    if (!v) continue
+    if (k === 'content' || k === 'code' || k === 'text') extras.push(k + '=' + v.length + ' chars')
+    else extras.push(k + '=' + clipText(v, 60))
+  }
+  if (extras.length) parts.push(extras.join(' · '))
+
+  let arg = parts.join(' · ')
+  if (arg.length > 240) arg = arg.slice(0, 240) + ' …'
   return arg
 }
 
@@ -1857,6 +1937,8 @@ const toolArgText = (inp) => {
   if (typeof inp === 'string') return inp
   let arg = (inp && typeof inp === 'object') ? toolArg(inp) : ''
   if (!arg) {
+    // execute 的 { code } 已由 toolArg 忽略，也不要在 fallback 里把整段脚本打出来
+    if (inp && typeof inp === 'object' && Object.prototype.hasOwnProperty.call(inp, 'code')) return ''
     try { arg = JSON.stringify(inp) } catch(e) { arg = String(inp) }
   }
   if (arg.length > 200) arg = arg.slice(0, 200) + ' …'
@@ -1872,24 +1954,62 @@ const nestedToolName = (row) => {
   return (row && (row.tool || row.name)) || 'tool'
 }
 
-const emitNestedTools = (sendRef, seen, callId, meta) => {
+// diff 先攒着，结束时和工具自己的 out 一次性写进同一个 tool-out 引用块。
+const collectToolDiff = (seen, diffText, callId, key, inp, prefix) => {
+  if (seen[key]) return
+  const lines = toolDiffLines(inp, prefix)
+  if (!lines.length) return
+  seen[key] = true
+  const block = lines.join('\n')
+  const plain = (s) => s.replace(/\u001b\[\d+m/g, '').replace(/^↳\s*/gm, '')
+  const prev = diffText[callId] || ''
+  if (prev && plain(prev).indexOf(plain(block)) >= 0) return
+  diffText[callId] = (prev ? prev + '\n' : '') + block
+}
+
+const emitCombinedOut = (lastStore, diffText, callId, out, sendOut) => {
+  const diff = diffText[callId] || ''
+  delete diffText[callId]
+  if (!out) {
+    if (diff) emitOut(lastStore, callId, diff, sendOut)
+    return
+  }
+  emitOut(lastStore, callId, diff ? diff + '\n' + out : out, sendOut)
+}
+
+// 内层工具的收尾行延迟到外层输出之后，避免把 out 块切断。
+const flushNestedDone = (sendRef, doneQueue, callId) => {
+  const lines = doneQueue[callId] || []
+  delete doneQueue[callId]
+  for (const line of lines) sendRef(line, 'tool')
+}
+
+const emitNestedTools = (sendRef, seen, diffText, doneQueue, callId, meta) => {
   const rows = nestedToolCalls(meta)
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i] || {}
     const key = callId + ':' + i
+    let prev = seen[key]
     const name = nestedToolName(row)
     const status = row.status || ''
-    const prev = seen[key]
+    const queueDone = (line) => {
+      if (prev.done) return
+      prev.done = true
+      if (!doneQueue[callId]) doneQueue[callId] = []
+      doneQueue[callId].push(line)
+    }
     if (!prev) {
-      seen[key] = { status: status }
+      seen[key] = { status: status, done: false }
+      prev = seen[key]
       const arg = toolArgText(row.input)
       sendRef('↳ ◈ ' + name + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
-      if (status === 'error') sendRef('↳ ✗ ' + name + ' failed', 'tool')
-      else if (status === 'completed') sendRef('↳ ✓ ' + name + ' done', 'tool')
+      collectToolDiff(seen, diffText, callId, key + ':diff', row.input, '↳ ')
+      if (status === 'error') queueDone('↳ ✗ ' + name + ' failed')
+      else if (status === 'completed') queueDone('↳ ✓ ' + name + ' done')
     } else if (status && status !== prev.status) {
       prev.status = status
-      if (status === 'error') sendRef('↳ ✗ ' + name + ' failed', 'tool')
-      else if (status === 'completed') sendRef('↳ ✓ ' + name + ' done', 'tool')
+      if (status === 'error') queueDone('↳ ✗ ' + name + ' failed')
+      else if (status === 'completed') queueDone('↳ ✓ ' + name + ' done')
     }
   }
 }
@@ -2366,17 +2486,21 @@ const convSessionMessages = (msgs) => {
           // 与流式一致：◈ 工具 · 参数 → CodeMode 内层工具 → 输出内容 → ✓/✗ 收尾标识
           const toolName = p.name || 'tool'
           cur.parts.push({ t: 'ref', c: '◈ ' + toolName + (arg ? ' · ' + maskSecrets(arg) : ''), cls: 'tool' })
+          const diffOut = []
+          for (const line of toolDiffLines(inp, '')) diffOut.push(line)
+          const nestedDoneLines = []
           for (const row of nestedToolCalls(state.metadata)) {
             const innerName = nestedToolName(row)
             const innerArg = toolArgText(row.input)
             cur.parts.push({ t: 'ref', c: '↳ ◈ ' + innerName + (innerArg ? ' · ' + maskSecrets(innerArg) : ''), cls: 'tool' })
-            if (row.status === 'error') {
-              cur.parts.push({ t: 'ref', c: '↳ ✗ ' + innerName + ' failed', cls: 'tool' })
-            } else if (row.status === 'completed') {
-              cur.parts.push({ t: 'ref', c: '↳ ✓ ' + innerName + ' done', cls: 'tool' })
-            }
+            for (const line of toolDiffLines(row.input, '↳ ')) diffOut.push(line)
+            if (row.status === 'error') nestedDoneLines.push('↳ ✗ ' + innerName + ' failed')
+            else if (row.status === 'completed') nestedDoneLines.push('↳ ✓ ' + innerName + ' done')
           }
-          if (out2) cur.parts.push({ t: 'out', c: maskSecrets(out2) })
+          let allOut = diffOut.join('\n')
+          if (out2) allOut += (allOut ? '\n' : '') + maskSecrets(out2)
+          if (allOut) cur.parts.push({ t: 'out', c: allOut })
+          for (const line of nestedDoneLines) cur.parts.push({ t: 'ref', c: line, cls: 'tool' })
           if (status === 'error') {
             cur.parts.push({ t: 'ref', c: '✗ ' + toolName + ' failed', cls: 'tool' })
           } else {
@@ -2443,6 +2567,8 @@ const runCliMode = async (data, runId, perf) => {
   let seenSessionSent = false
   const seenTools = {}
   const nestedSeenTools = {}
+  const nestedDone = {}
+  const diffText = {}
   const lastToolOut = {}
   const runningTools = {}
   let toolSeq = 0
@@ -2484,6 +2610,7 @@ const runCliMode = async (data, runId, perf) => {
   const sendRef = (line, cls) => {
     send('ref', { content: line, cls: cls || '' })
   }
+  const sendOut = (d) => { send('out', { content: d }) }
   const pushCtx = (used, limit) => {
     send('ctx', {
       used: used || 0, limit: limit || 0,
@@ -2586,25 +2713,30 @@ const runCliMode = async (data, runId, perf) => {
           seenTools[callId] = true
           sendRef('◈ ' + (part.tool || 'tool'), 'tool')
         }
-        emitNestedTools(sendRef, nestedSeenTools, callId, st.metadata)
+        collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', inp, '')
+        emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, st.metadata)
         if (!runningTools[callId]) runningTools[callId] = { tool: part.tool || 'tool', arg: arg, started: Date.now() }
         if (out) runningTools[callId].lastOutput = out
         runningTools[callId].lastUpdate = Date.now()
-        if (out) emitOut(lastToolOut, callId, out, (d) => { send('out', { content: d }) })
+        if (out) emitOut(lastToolOut, callId, out, sendOut)
       } else if (st.status === 'completed') {
         delete runningTools[callId]
         if (!seenTools[callId]) {
           seenTools[callId] = true
           sendRef('◈ ' + (part.tool || 'tool') + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
         }
-        emitNestedTools(sendRef, nestedSeenTools, callId, st.metadata)
+        collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', inp, '')
+        emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, st.metadata)
+        emitCombinedOut(lastToolOut, diffText, callId, out, sendOut)
+        flushNestedDone(sendRef, nestedDone, callId)
         sendRef('✓ ' + (part.tool || 'tool') + ' done', 'tool')
-        if (out) emitOut(lastToolOut, callId, out, (d) => { send('out', { content: d }) })
       } else if (st.status === 'error') {
         delete runningTools[callId]
-        emitNestedTools(sendRef, nestedSeenTools, callId, st.metadata)
+        collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', inp, '')
+        emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, st.metadata)
+        emitCombinedOut(lastToolOut, diffText, callId, out, sendOut)
+        flushNestedDone(sendRef, nestedDone, callId)
         sendRef('✗ ' + (part.tool || 'tool') + ' failed', 'tool')
-        if (out) emitOut(lastToolOut, callId, out, (d) => { send('out', { content: d }) })
       }
       return
     }
@@ -2761,6 +2893,8 @@ $fend('start', async (data) => {
       let compactReason = ''
       const seenTools = {}
       const nestedSeenTools = {}
+      const nestedDone = {}
+      const diffText = {}
       const lastToolOut = {}
       const runningTools = {}
       let toolSeq = 0
@@ -2862,6 +2996,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
       const sendRef = (line, cls) => {
         sseChat(runId, { type: 'ref', content: line, cls: cls || '' })
       }
+      const sendOut = (d) => { sseChat(runId, { type: 'out', content: d }) }
 
       const finish = (payload) => {
         if (streamEnded) return
@@ -3004,7 +3139,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
         }
         if (ev.type === 'session.tool.input.started') {
           const callId = p.id || ('tool#' + (++toolSeq))
-          runningTools[callId] = { tool: p.name || 'tool', arg: '', started: Date.now(), lastUpdate: Date.now() }
+          runningTools[callId] = { tool: p.name || 'tool', arg: '', input: null, started: Date.now(), lastUpdate: Date.now() }
           // 工具开始也视为 reasoning 结束（工具调用前 reasoning.ended 可能还未到）
           const pre = (p.assistantMessageID || p.messageID || 'msg') + ':'
           for (const k in reasoningSeen) {
@@ -3021,11 +3156,12 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
           try { inp = JSON.parse(p.text || '{}') } catch(e) {}
           const rt = runningTools[callId]
           const arg = toolArg(inp)
-          if (rt) { rt.arg = arg; rt.lastUpdate = Date.now() }
+          if (rt) { rt.arg = arg; rt.input = inp; rt.lastUpdate = Date.now() }
           if (!seenTools[callId]) {
             seenTools[callId] = true
             sendRef('◈ ' + ((rt && rt.tool) || 'tool') + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
           }
+          collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', inp, '')
           return
         }
         if (ev.type === 'session.tool.called' || ev.type === 'session.tool.progress') {
@@ -3035,13 +3171,15 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
           if (ev.type === 'session.tool.called' && p.input) {
             const arg = toolArg(p.input)
             if (rt && !rt.arg) rt.arg = arg
+            if (rt) rt.input = p.input
             if (!seenTools[callId]) {
               seenTools[callId] = true
               sendRef('◈ ' + ((rt && rt.tool) || 'tool') + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
             }
+            collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', p.input, '')
           }
           // CodeMode 的 execute 会在这里持续推送内层工具行（toolCalls）
-          emitNestedTools(sendRef, nestedSeenTools, callId, p.metadata)
+          emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, p.metadata)
           return
         }
         if (ev.type === 'session.tool.success' || ev.type === 'session.tool.failed' || ev.type === 'session.tool.error') {
@@ -3054,15 +3192,19 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
               seenTools[callId] = true
               sendRef('◈ ' + toolName + (rt && rt.arg ? ' · ' + maskSecrets(rt.arg) : ''), 'tool')
             }
-            emitNestedTools(sendRef, nestedSeenTools, callId, p.metadata)
-            // 先推工具内容再收尾，保证 ✓ done 在输出之后
+            collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', rt && rt.input, '')
+            emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, p.metadata)
+            // diff + 工具输出合并成一个 out 块，再放内层工具收尾行和外层 ✓ done
             const out = toolOut(p.content)
-            if (out) emitOut(lastToolOut, callId, out, (d) => { sseChat(runId, { type: 'out', content: d }) })
+            emitCombinedOut(lastToolOut, diffText, callId, out, sendOut)
+            flushNestedDone(sendRef, nestedDone, callId)
             sendRef('✓ ' + toolName + ' done', 'tool')
           } else {
-            emitNestedTools(sendRef, nestedSeenTools, callId, p.metadata)
+            collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', rt && rt.input, '')
+            emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, p.metadata)
             const out = toolOut(p.content || p.error)
-            if (out) emitOut(lastToolOut, callId, out, (d) => { sseChat(runId, { type: 'out', content: d }) })
+            emitCombinedOut(lastToolOut, diffText, callId, out, sendOut)
+            flushNestedDone(sendRef, nestedDone, callId)
             sendRef('✗ ' + toolName + ' failed', 'tool')
           }
           return
