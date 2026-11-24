@@ -536,6 +536,7 @@
     <div v-for="(m, mi) in messages" :key="mi" :class="['msg', m.role]">
       <template v-if="m.role === 'user'">{{ m.content }}</template>
       <template v-else>
+        <div v-if="m.waiting" class="ref info">sending prompt…</div>
         <div v-for="(p, pi) in m.parts" :key="pi">
           <div v-if="p.t === 'ref'" :class="['ref', p.cls || refClass(p.c)]">{{ p.c }}</div>
           <pre v-else-if="p.t === 'out'" class="tool-out" v-html="renderOut(p.c)"></pre>
@@ -1166,26 +1167,69 @@
         this.$nextTick(() => { self.autosize() })
         this.busy = true
         this.messages.push({ role: 'user', content: prompt })
-        const el = Vue.reactive({ role: 'assistant', parts: [], streaming: true })
+        const el = Vue.reactive({ role: 'assistant', parts: [], streaming: true, waiting: true })
         this.messages.push(el)
         this.scrollBottom()
+        const tSend = Date.now()
+        const timingOn = (() => { try { return localStorage.getItem('aichat_oc_timing') === '1' } catch(e) { return false } })()
+        const tlog = (label, ms) => { if (timingOn) console.debug('[oc timing]', label, Math.round(ms) + 'ms') }
         // wait until the SSE channel is registered before starting the run,
         // otherwise the backend's $ws.sse stream is dropped (shows only after refresh)
         await self.ensureMainSse()
+        tlog('main SSE ready', Date.now() - tSend)
         const startTime = Date.now()
+        let startAckAt = 0
+        let firstSseAt = 0
+        let firstTextAt = 0
+        let firstTextPaintPending = false
         const runId = Date.now() + '-' + Math.random().toString(36).slice(2, 8)
         this.runId = runId
         this.todos = []
         if (this.currentModel) this.ctxModel = this.currentModel
 
-        // 文本按 SSE 到达顺序即时渲染；cls 相同（普通/ reasoning）才追加到上一段，否则新开一段
-        const flushText = () => {}
+        // 文本按帧批量提交，避免每个 SSE delta 都触发一次完整 Vue 重渲染；
+        // cls 相同（普通/ reasoning）才追加到上一段，否则新开一段
+        let pendingText = ''
+        let pendingCls = null
+        let textTimer = null
+        const markOutput = () => { if (el.waiting) el.waiting = false }
+        const flushText = () => {
+          if (textTimer) { clearTimeout(textTimer); textTimer = null }
+          if (!pendingText) return
+          const cls = pendingCls || ''
+          const last = el.parts[el.parts.length - 1]
+          if (last && last.t === 'text' && (last.cls || '') === cls) last.c += pendingText
+          else el.parts.push({ t: 'text', c: pendingText, cls: cls })
+          pendingText = ''
+          pendingCls = null
+          self.scrollBottom()
+          if (firstTextPaintPending) {
+            firstTextPaintPending = false
+            self.$nextTick(() => { tlog('first text painted', Date.now() - tSend) })
+          }
+        }
+        const queueText = (content, cls) => {
+          if (!content) return
+          const c = cls || ''
+          if (pendingText && pendingCls !== c) flushText()
+          pendingText += content
+          pendingCls = c
+          if (!textTimer) textTimer = setTimeout(flushText, 16)
+        }
 
         const onMsg = (data) => {
           try {
+            if (!firstSseAt) {
+              firstSseAt = Date.now() - tSend
+              tlog('first SSE event in browser', firstSseAt)
+            }
+            if (data.perf && (data.type === 'done' || data.type === 'error')) {
+              if (timingOn) console.debug('[oc timing] backend perf', data.perf)
+            }
             if (data.type === 'init') {
               if (data.content && el.initShown !== data.content) {
                 flushText()
+                markOutput()
                 el.parts.push({ t: 'ref', c: data.content, cls: 'info' })
                 el.initShown = data.content
                 self.scrollBottom()
@@ -1194,25 +1238,27 @@
             }
             if (data.type === 'ref') {
               flushText()
+              markOutput()
               el.parts.push({ t: 'ref', c: data.content, cls: data.cls || '' })
             }
             if (data.type === 'out') {
               flushText()
+              markOutput()
               const lastOut = el.parts[el.parts.length - 1]
               if (lastOut && lastOut.t === 'out') lastOut.c += data.content
               else el.parts.push({ t: 'out', c: data.content })
             }
             if (data.type === 'text') {
-              const cls = data.cls || ''
-              const last = el.parts[el.parts.length - 1]
-              if (last && last.t === 'text' && (last.cls || '') === cls) {
-                last.c += data.content
-              } else {
-                el.parts.push({ t: 'text', c: data.content, cls: cls })
-                self.scrollBottom()
+              if (!firstTextAt && data.content) {
+                firstTextAt = Date.now() - tSend
+                firstTextPaintPending = true
+                tlog('first text chunk received', firstTextAt)
               }
+              markOutput()
+              queueText(data.content, data.cls || '')
             }
             if (data.type === 'todo') {
+              markOutput()
               self.todos = data.data || []
             }
             if (data.type === 'ctx') {
@@ -1236,6 +1282,7 @@
                 }
               }
               flushText()
+              markOutput()
               self.qEl = el
               const qs = (self.question && self.question.questions) || []
               for (let i = 0; i < qs.length; i++) {
@@ -1261,6 +1308,7 @@
             if (data.type === 'permission') {
               self.permission = data.data || null
               flushText()
+              markOutput()
               if (self.permission) {
                 const p = self.permission
                 let line = '🔒 permission · ' + (p.action || 'request')
@@ -1274,6 +1322,7 @@
             }
             if (data.type === 'permission_done') {
               if (self.permission && data.data && self.permission.requestID === data.data.requestID) {
+                markOutput()
                 const p = self.permission
                 const label = data.data.reply === 'always' ? 'always allow' : data.data.reply === 'reject' ? 'reject' : 'allow once'
                 el.parts.push({ t: 'ref', c: '✔ permission ' + (p.action || 'request') + ': ' + label, cls: 'answer' })
@@ -1283,6 +1332,7 @@
             }
             if (data.type === 'done') {
               flushText()
+              markOutput()
               if (data.content) el.parts.push({ t: 'text', c: data.content })
               el.streaming = false
               self.qEl = null
@@ -1330,6 +1380,7 @@
             }
             if (data.type === 'error') {
               flushText()
+              markOutput()
               el.streaming = false
               el.errored = true
               self.question = null
@@ -1365,7 +1416,11 @@
         self.sseHandlers[runId] = onMsg
 
         this.fetchFend('start', { prompt: prompt, runId: runId, session: this.sessionId, model: this.currentModel }, 120000).then((data) => {
+          startAckAt = Date.now() - tSend
+          tlog('start request acknowledged', startAckAt)
+          if (data.perf && timingOn) console.debug('[oc timing] backend start perf', data.perf)
           if (!data.ok) {
+            markOutput()
             el.errored = true; el.streaming = false
             el.parts = [{ t: 'text', c: 'Error: ' + (data.error || 'failed to start'), cls: 'err-text' }]
             self.busy = false
@@ -1381,6 +1436,7 @@
           }
         }).catch((e) => {
           flushText()
+          markOutput()
           if (el.parts.length) {
             el.streaming = false
             el.meta = 'Connection closed'
@@ -2334,10 +2390,11 @@ const sseChat = (runId, obj) => {
   $ws.sse('opencode-main', JSON.stringify(Object.assign({ runId: runId }, obj)))
 }
 
-const runCliMode = async (data, runId) => {
+const runCliMode = async (data, runId, perf) => {
   const prompt = data.prompt
   const sessionId = data.session || ''
   const modelStr = (data.model || '').replace(/\r/g, '')
+  perf = perf || { start: Date.now() }
 
   const qArg = (val) => {
     let s = String(val)
@@ -2378,7 +2435,8 @@ const runCliMode = async (data, runId) => {
   }
   let watchdog = null
 
-  try { const vr = await resolveOcVersion(2); } catch(e) {}
+  let vr = { ok: false }
+  try { vr = await resolveOcVersion(2) } catch(e) {}
   this.ocVersion = vr.ok ? vr.version : ''
 
   let aliveTimer = null
@@ -2419,7 +2477,7 @@ const runCliMode = async (data, runId) => {
       const newTitle = knownSession ? null : String(data.prompt || '').replace(/\s+/g, ' ').trim().slice(0, 50)
       syncRunCache(runSessionId, newTitle)
     }
-    send('done', Object.assign({ steps: stepCount }, payload || {}))
+    send('done', Object.assign({ steps: stepCount, perf: perf }, payload || {}))
   }
   const fail = (msg) => {
     if (streamEnded) return
@@ -2428,10 +2486,11 @@ const runCliMode = async (data, runId) => {
     if (aliveTimer) clearInterval(aliveTimer)
     if (toolHeartbeat) clearInterval(toolHeartbeat)
     try { proc.kill() } catch(e) {}
-    send('error', { content: msg })
+    send('error', { content: msg, perf: perf })
   }
 
   const handleEvent = (ev) => {
+    if (!perf.firstEvent) perf.firstEvent = Date.now() - perf.start
     const sid = ev.sessionID
     if (sid) {
       runSessionId = sid
@@ -2452,10 +2511,17 @@ const runCliMode = async (data, runId) => {
       return
     }
     if (t === 'text') {
-      if (part.text) send('text', { content: part.text })
+      if (part.text) {
+        if (!perf.firstText) perf.firstText = Date.now() - perf.start
+        send('text', { content: part.text })
+      }
       return
     }
-    if (t === 'reasoning') { if (part.time && part.time.end) reasonDone(part.id); else reasonStart(part.id); return }
+    if (t === 'reasoning') {
+      if (!perf.firstText) perf.firstText = Date.now() - perf.start
+      if (part.time && part.time.end) reasonDone(part.id); else reasonStart(part.id)
+      return
+    }
     if (t === 'file') { sendRef('▸ file ' + ((part.file && part.file.path) || ''), 'info'); return }
     if (t === 'tool_use') {
       const st = part.state || {}
@@ -2523,6 +2589,7 @@ const runCliMode = async (data, runId) => {
   }
 
   const proc = spawn(OC_BIN, args.map(qArg), { env: Object.assign({}, process.env, { NODE_OPTIONS: '--no-warnings' }), windowsHide: true, shell: IS_WIN, stdio: ['pipe', 'pipe', 'pipe'] })
+  perf.spawn = Date.now() - perf.start
   try {
     proc.stdin.on('error', () => {})
     proc.stdin.write(prompt)
@@ -2609,12 +2676,16 @@ $fend('set_mode', async (data) => {
 $fend('start', async (data) => {
   if (!data || !data.prompt) return { error: 'prompt is required' }
   const runId = data.runId || Date.now() + '-' + Math.random().toString(36).slice(2, 8)
-  if (getRunMode() === 'run' || !(await ensureServer())) return runCliMode(data, runId)
+  const perf = { start: Date.now() }
+  const serverOk = await ensureServer()
+  perf.server = Date.now() - perf.start
+  if (getRunMode() === 'run' || !serverOk) return runCliMode(data, runId, perf)
   const prompt = data.prompt
   const httpMod = require('http')
 
   // v2: 动态服务地址 + Basic Auth
   const svcInfo = await getServiceInfo()
+  perf.serviceInfo = Date.now() - perf.start
   const svcUrl = svcInfo.url ? new URL(svcInfo.url) : null
   const svcBase = svcUrl ? { hostname: svcUrl.hostname, port: svcUrl.port || (svcUrl.protocol === 'https:' ? 443 : 80), protocol: svcUrl.protocol } : { hostname: '127.0.0.1', port: 80, protocol: 'http:' }
 
@@ -2639,7 +2710,8 @@ $fend('start', async (data) => {
     })
   }
 
-  const streamRun = (sessionId) => {
+  const streamRun = (sessionId, perf) => {
+    perf = perf || { start: Date.now() }
     ;(async () => {
     // 让前端立即拿到本次 run 使用的 sessionId。
     // 否则前端 sessionId 一直为空，done 后会误判为"首次对话"而 selectSession(sessions[0])，
@@ -2653,6 +2725,8 @@ $fend('start', async (data) => {
       let model = null
       let modelShown = false
       let stepCount = 0
+      let compactDelta = ''
+      let compactReason = ''
       const seenTools = {}
       const lastToolOut = {}
       const runningTools = {}
@@ -2713,6 +2787,7 @@ $fend('start', async (data) => {
         path: '/api/event',
         headers: { 'Accept': 'text/event-stream', 'Authorization': svcInfo.auth }
       }, (res) => {
+        if (!perf.eventOpen) perf.eventOpen = Date.now() - perf.start
         let buf = ''
         res.setEncoding('utf8')
         res.on('data', (chunk) => {
@@ -2763,7 +2838,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
         if (aliveTimer) clearInterval(aliveTimer)
         if (toolHeartbeat) clearInterval(toolHeartbeat)
         try { es.destroy() } catch(e) {}
-        sseChat(runId, Object.assign({ type: 'done', steps: stepCount }, payload || {}))
+        sseChat(runId, Object.assign({ type: 'done', steps: stepCount, perf: perf }, payload || {}))
       }
 
       const fail = (msg) => {
@@ -2774,7 +2849,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
         if (aliveTimer) clearInterval(aliveTimer)
         if (toolHeartbeat) clearInterval(toolHeartbeat)
         try { es.destroy() } catch(e) {}
-        sseChat(runId, { type: 'error', content: msg })
+        sseChat(runId, { type: 'error', content: msg, perf: perf })
       }
 
       es.on('error', (e) => {
@@ -2786,6 +2861,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
         const p = ev.data || ev.properties || {}
         const sid2 = p.sessionID || ev.sessionID
         if (sid2 && sessionId && sid2 !== sessionId) return
+        if (!perf.firstEvent) perf.firstEvent = Date.now() - perf.start
         if (ev.type === 'form.created' || ev.type === 'question.asked') {
           // v2.3.2: question 工具不再发 question.asked，而是 form.created + metadata.kind === 'question'
           const form = p.form || p
@@ -2864,7 +2940,10 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
         }
         if (ev.type === 'session.reasoning.delta') {
           reasonStart(reasonEvtKey(p))
-          if (p.delta) sseChat(runId, { type: 'text', content: p.delta, cls: 'reasoning' })
+          if (p.delta) {
+            if (!perf.firstText) perf.firstText = Date.now() - perf.start
+            sseChat(runId, { type: 'text', content: p.delta, cls: 'reasoning' })
+          }
           return
         }
         if (ev.type === 'session.reasoning.ended') {
@@ -2884,7 +2963,10 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
           return
         }
         if (ev.type === 'session.text.delta') {
-          if (p.delta) sseChat(runId, { type: 'text', content: p.delta })
+          if (p.delta) {
+            if (!perf.firstText) perf.firstText = Date.now() - perf.start
+            sseChat(runId, { type: 'text', content: p.delta })
+          }
           return
         }
         if (ev.type === 'session.tool.input.started') {
@@ -2976,24 +3058,49 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
           return
         }
         if (ev.type === 'session.compaction.started') {
-          sendRef('✂ context compacting…', 'info')
+          compactReason = p.reason || ''
+          compactDelta = ''
+          sendRef('✂ ' + (compactReason === 'auto' ? 'auto compacting' : 'context compacting') + '…', 'info')
           return
         }
         if (ev.type === 'session.compaction.delta') {
           // 压缩摘要流式输出（字段为 text）
-          if (p.text) sseChat(runId, { type: 'text', content: p.text, cls: 'compact' })
+          if (p.text) {
+            compactDelta += p.text
+            sseChat(runId, { type: 'text', content: p.text, cls: 'compact' })
+          }
           return
         }
         if (ev.type === 'session.compaction.ended') {
+          const reason = p.reason || compactReason
+          const manual = reason !== 'auto'
           const mdl = p.model || {}
           if (mdl.id) model = (mdl.providerID || 'opencode') + '/' + mdl.id
           // ended 事件 tokens：input+cache = 压缩前，output+reasoning = 压缩后摘要。
           // ✂ 行显示 before → after；footer 只记压缩后摘要大小，与其他消息的“单条用量”口径一致。
           const after = compactAfter(p.tokens)
           sendRef(compactRef(p.tokens), 'info')
+          // 自动压缩可能直接复用后台预生成的摘要，没有 compaction.delta；
+          // ended.text 是完整摘要，补齐未显示的部分，避免“只有 compact done 没有内容”。
+          const summary = typeof p.text === 'string' ? p.text : ''
+          let rest = ''
+          if (summary) {
+            if (!compactDelta || summary.indexOf(compactDelta) !== 0) rest = summary
+            else if (summary.length > compactDelta.length) rest = summary.slice(compactDelta.length)
+          }
+          if (rest) sseChat(runId, { type: 'text', content: rest, cls: 'compact' })
+          compactDelta = ''
           if (after) emitCtx(after)
           tokens = after ? { output: after } : null
-          finish({ content: '', model: model, tokens: tokens })
+          // 手动 /compact 就是本轮唯一任务；自动压缩发生在 step 开始前，OpenCode 会继续同一轮对话。
+          if (manual) finish({ content: '', model: model, tokens: tokens })
+          return
+        }
+        if (ev.type === 'session.compaction.failed') {
+          const errObj = p.error || {}
+          const errMsg = (typeof errObj === 'string' ? errObj : (errObj.message || errObj.name || 'compaction failed'))
+          sendRef('✗ context compact failed · ' + String(errMsg).split('\n')[0], 'err-text')
+          if ((p.reason || compactReason) !== 'auto') fail(String(errMsg).split('\n')[0])
           return
         }
         if (ev.type === 'todo.updated' || ev.type === 'session.todo.updated') {
@@ -3061,6 +3168,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
         if (slash > 0) body.model = { providerID: m.slice(0, slash), modelID: m.slice(slash + 1) }
       }
       const sent = await api('POST', '/session/' + sessionId + '/prompt', body)
+      perf.promptPosted = Date.now() - perf.start
       if (sent.status === 404) {
         fail('session not found: ' + sessionId)
         return
@@ -3108,10 +3216,11 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
       // 新建/改标题后会话列表变化，立即失效缓存让下拉列表尽快显示新 title
       try { $store.set('aichat_oc_sessions_cache', '') } catch(e) {}
       try { $store.set('aichat_oc_sessions_time', '0') } catch(e) {}
-      streamRun(sessionId)
-      return { ok: true, runId: runId, sessionId: sessionId }
+      perf.session = Date.now() - perf.start
+      streamRun(sessionId, perf)
+      return { ok: true, runId: runId, sessionId: sessionId, perf: perf }
     } catch(e) {
-      return { ok: false, error: e.message || String(e) }
+      return { ok: false, error: e.message || String(e), perf: perf }
     }
   })()
 })
