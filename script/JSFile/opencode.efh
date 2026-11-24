@@ -459,16 +459,6 @@
       <button @click="sessionPanelOpen=false">x</button>
     </div>
     <div class="session-list">
-      <template v-if="pinnedSessions.length">
-        <div class="section-label">PINNED</div>
-        <div v-for="s in pinnedSessions" :key="'p'+s.id" class="session-item"
-             :class="{active: s.id===sessionId}" :style="{opacity: deleting[s.id] ? .4 : 1}" @click="selectSession(s.id)">
-          <span class="s-del" @click.stop="deleteLocalSession(s.id)" title="Delete">x</span>
-          <div class="s-time">{{ fmtTime(s.timestamp) }}</div>
-          <div class="s-prompt">{{ (s.prompt||'').substring(0,50) }}</div>
-          <div class="s-preview">{{ (s.preview||'').substring(0,60) }}</div>
-        </div>
-      </template>
       <template v-if="sessions.length">
         <div class="section-label">Opencode</div>
         <div v-for="s in sessions" :key="'o'+s.id" class="session-item"
@@ -479,7 +469,7 @@
           <div class="s-preview" style="font-size:11px;color:var(--fc3)">{{ s.id }}</div>
         </div>
       </template>
-      <div v-if="!pinnedSessions.length && !sessions.length" class="session-empty">No sessions yet.<br>Send a message to start one.</div>
+      <div v-if="!sessions.length" class="session-empty">No sessions yet.<br>Send a message to start one.</div>
     </div>
   </div>
 
@@ -714,7 +704,7 @@
   const app = Vue.createApp({
     data() {
       return {
-        busy: false, sessionId: '', sessions: [], models: [], currentModel: '', pinnedSessions: [],
+        busy: false, sessionId: '', sessions: [], models: [], currentModel: '',
         deleting: {}, messages: [], inputText: '', todos: [], runId: '',
         commands: [], cmdOpen: false, cmdIdx: -1,
         histList: [], histIdx: -1, histDraft: '',
@@ -743,15 +733,15 @@
     },
     computed: {
       sessionLabel() {
-        const s = this.sessions.find(function(x) { return x.id === this.sessionId }, this) || this.pinnedSessions.find(function(x) { return x.id === this.sessionId }, this)
+        const s = this.sessions.find(function(x) { return x.id === this.sessionId }, this)
         if (s) return (this.sessionTitle(s) || '').substring(0, 25)
         return this.sessionId ? this.sessionId.slice(0, 10) + '...' : 'No session'
       },
       sessionDropdownList() {
-        return this.pinnedSessions.length ? this.pinnedSessions.slice(0, 5) : this.sessions.slice(0, 10)
+        return this.sessions.slice(0, 10)
       },
       totalSessions() {
-        return this.pinnedSessions.length + this.sessions.length
+        return this.sessions.length
       },
       cleanModels() {
         const self = this
@@ -897,12 +887,8 @@
       loadSessions() {
         const self = this
         this.loading = true
-        return Promise.all([
-          this.fetchFend('sessions', {}, 10000).catch((e) => { self.showNotify('sessions: ' + e.message, false); return { pinned: [] } }),
-          this.fetchFend('models', {}, 15000).catch((e) => { self.showNotify('models: ' + e.message, false); return { models: [] } })
-        ]).then((results) => {
-          self.models = (results[1] && results[1].models) || []
-          self.pinnedSessions = (results[0] && results[0].pinned) || []
+        return this.fetchFend('models', {}, 15000).catch((e) => { self.showNotify('models: ' + e.message, false); return { models: [] } }).then((m) => {
+          self.models = (m && m.models) || []
           return self.fetchFend('opencode_sessions', {}, 8000).catch((e) => { self.showNotify('opencode sessions: ' + e.message, false); return { sessions: [] } })
         }).then((oc) => {
           if (oc && oc.sessions) self.sessions = oc.sessions
@@ -917,7 +903,7 @@
       },
       selectModel(m) {
         this.currentModel = (m || '').replace(/\r/g, '')
-        localStorage.setItem('aichat_oc_last_model', this.currentModel)
+        localStorage.setItem('opencode_last_model', this.currentModel)
         this.dropdown = ''
         this.refreshCtx()
       },
@@ -939,7 +925,7 @@
       selectSession(id) {
         const prev = this.sessionId
         this.sessionId = id
-        localStorage.setItem('aichat_oc_last_session', id)
+        localStorage.setItem('opencode_last_session', id)
         this.dropdown = ''
         this.loadSessions()
         this.syncCtx(id)
@@ -961,18 +947,6 @@
             if (!self.ctxLimit) self.syncCtx(id)
           }
         }).catch(() => { self.switching = false })
-      },
-      deleteLocalSession(id) {
-        if (this.deleting[id]) return
-        const self = this
-        this.deleting[id] = true
-        this.fetchFend('delete_session', { id: id }, 10000).then(() => {
-          if (self.sessionId === id) self.sessionId = ''
-          self.loadSessions()
-          self.showNotify('Session deleted')
-        }).catch((e) => {
-          self.showNotify('Delete failed: ' + e.message, false)
-        }).then(() => { delete self.deleting[id] })
       },
       deleteOCSession(id) {
         if (this.deleting[id]) return
@@ -1022,7 +996,7 @@
       },
       loadHistory() {
         try {
-          let arr = JSON.parse(localStorage.getItem('aichat_oc_history') || '[]')
+          let arr = JSON.parse(localStorage.getItem('opencode_history') || '[]')
           if (Array.isArray(arr)) this.histList = arr
         } catch(e) {}
         this.histIdx = -1
@@ -1037,7 +1011,7 @@
         this.histList = arr
         this.histIdx = -1
         this.histDraft = ''
-        try { localStorage.setItem('aichat_oc_history', JSON.stringify(arr)) } catch(e) {}
+        try { localStorage.setItem('opencode_history', JSON.stringify(arr)) } catch(e) {}
       },
       histNav(dir) {
         const self = this
@@ -1171,7 +1145,7 @@
         this.messages.push(el)
         this.scrollBottom()
         const tSend = Date.now()
-        const timingOn = (() => { try { return localStorage.getItem('aichat_oc_timing') === '1' } catch(e) { return false } })()
+        const timingOn = (() => { try { return localStorage.getItem('opencode_timing') === '1' } catch(e) { return false } })()
         const tlog = (label, ms) => { if (timingOn) console.debug('[oc timing]', label, Math.round(ms) + 'ms') }
         // wait until the SSE channel is registered before starting the run,
         // otherwise the backend's $ws.sse stream is dropped (shows only after refresh)
@@ -1268,7 +1242,7 @@
               self.sessionId = data.id || ''
               self._lastRunSession = self.sessionId || self._lastRunSession
               try {
-                if (self.sessionId) localStorage.setItem('aichat_oc_last_session', self.sessionId)
+                if (self.sessionId) localStorage.setItem('opencode_last_session', self.sessionId)
               } catch(e) {}
             }
             if (data.type === 'question') {
@@ -1359,7 +1333,7 @@
                 el.meta = meta
                 if (data.model) self.ctxModel = data.model
                 try {
-                  if (data.model) localStorage.setItem('aichat_oc_ctx_model', data.model)
+                  if (data.model) localStorage.setItem('opencode_ctx_model', data.model)
                 } catch(e) {}
               }
               self.busy = false
@@ -1431,7 +1405,7 @@
           } else if (data.sessionId) {
             self.sessionId = data.sessionId
             try {
-              if (self.sessionId) localStorage.setItem('aichat_oc_last_session', self.sessionId)
+              if (self.sessionId) localStorage.setItem('opencode_last_session', self.sessionId)
             } catch(e) {}
           }
         }).catch((e) => {
@@ -1576,7 +1550,7 @@
         this.permission = null
         this.ctxUsed = 0
         this.ctxPct = 0
-        try { localStorage.removeItem('aichat_oc_last_session') } catch(e) {}
+        try { localStorage.removeItem('opencode_last_session') } catch(e) {}
       },
       compactChat() {
         const self = this
@@ -1748,9 +1722,9 @@
         this.loadHistory()
         this.loadSessions().then(() => {
           self.loading = false
-          const savedModel = localStorage.getItem('aichat_oc_last_model')
+          const savedModel = localStorage.getItem('opencode_last_model')
           if (savedModel) self.currentModel = savedModel.replace(/\r/g, '')
-          const savedSession = localStorage.getItem('aichat_oc_last_session')
+          const savedSession = localStorage.getItem('opencode_last_session')
           if (savedSession && savedSession !== self.sessionId && savedSession !== '') {
             for (let i = 0; i < self.sessions.length; i++) {
               if (self.sessions[i].id === savedSession) { self.selectSession(savedSession); break }
@@ -1767,9 +1741,9 @@
             self.ctxLimit = data.limit
             if (data.model) self.ctxModel = data.model
           } else {
-            const saved = localStorage.getItem('aichat_oc_ctx_limit')
+            const saved = localStorage.getItem('opencode_ctx_limit')
             if (saved) self.ctxLimit = Number(saved)
-            const savedModel = localStorage.getItem('aichat_oc_ctx_model')
+            const savedModel = localStorage.getItem('opencode_ctx_model')
             if (savedModel && !self.ctxModel) self.ctxModel = savedModel
           }
           if (self.sessionId) self.syncCtx(self.sessionId)
@@ -1784,8 +1758,8 @@
         else if (self.ctxLimit) self.ctxPct = Math.round((self.ctxUsed || 0) / self.ctxLimit * 1000) / 10
         if (d.model) self.ctxModel = d.model
         try {
-          if (self.ctxLimit) localStorage.setItem('aichat_oc_ctx_limit', String(self.ctxLimit))
-          if (self.ctxModel) localStorage.setItem('aichat_oc_ctx_model', self.ctxModel)
+          if (self.ctxLimit) localStorage.setItem('opencode_ctx_limit', String(self.ctxLimit))
+          if (self.ctxModel) localStorage.setItem('opencode_ctx_model', self.ctxModel)
         } catch(e) {}
       },
       syncCtx(sessionId) {
@@ -1991,7 +1965,7 @@ const syncRunCache = (sessionId, newTitle) => {
   if (!sessionId) return
   try {
     let cache = []
-    try { cache = JSON.parse($store.get('aichat_oc_sessions_cache') || '[]') } catch(e) {}
+    try { cache = JSON.parse($cache.get('opencode_sessions_cache') || '[]') } catch(e) {}
     if (!Array.isArray(cache)) cache = []
     const now = Date.now()
     const idx = cache.findIndex((s) => { return s && s.id === sessionId })
@@ -2002,8 +1976,8 @@ const syncRunCache = (sessionId, newTitle) => {
       const it = cache.splice(idx, 1)[0]
       cache.unshift(Object.assign({}, it, { updated: now }))
     }
-    $store.set('aichat_oc_sessions_cache', JSON.stringify(cache))
-    $store.set('aichat_oc_sessions_time', String(Date.now()))
+    $cache.set('opencode_sessions_cache', JSON.stringify(cache))
+    $cache.set('opencode_sessions_time', String(Date.now()))
   } catch(e) {}
 }
 
@@ -2094,9 +2068,9 @@ const getCtxLimit = async (modelStr) => {
   if (!pm.mid) return 0
   const memKey = pm.pid + '/' + pm.mid
   if (ctxLimitMem[memKey] > 0) return ctxLimitMem[memKey]
-  const cacheKey = 'aichat_ctx_limit_' + pm.pid + '_' + pm.mid
+  const cacheKey = 'opencode_ctx_limit_' + pm.pid + '_' + pm.mid
   try {
-    const cached = Number($store.get(cacheKey))
+    const cached = Number($cache.get(cacheKey))
     if (cached > 0) { ctxLimitMem[memKey] = cached; return cached }
   } catch(e) {}
   // v2: GET /api/model 返回含 limit.context 的模型列表
@@ -2107,7 +2081,7 @@ const getCtxLimit = async (modelStr) => {
       if ((m.providerID === pm.pid) && (m.modelID === pm.mid || m.id === pm.mid) && m.limit && m.limit.context) {
         const limit = m.limit.context
         ctxLimitMem[memKey] = limit
-        try { $store.set(cacheKey, String(limit)) } catch(e2) {}
+        try { $cache.set(cacheKey, String(limit)) } catch(e2) {}
         return limit
       }
     }
@@ -3214,8 +3188,8 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
         }).catch(() => {})
       }
       // 新建/改标题后会话列表变化，立即失效缓存让下拉列表尽快显示新 title
-      try { $store.set('aichat_oc_sessions_cache', '') } catch(e) {}
-      try { $store.set('aichat_oc_sessions_time', '0') } catch(e) {}
+      try { $cache.set('opencode_sessions_cache', '') } catch(e) {}
+      try { $cache.set('opencode_sessions_time', '0') } catch(e) {}
       perf.session = Date.now() - perf.start
       streamRun(sessionId, perf)
       return { ok: true, runId: runId, sessionId: sessionId, perf: perf }
@@ -3380,8 +3354,8 @@ $fend('models', async (data) => {
   const force = data && data.force
   const now = Date.now()
   let cached, cachedTime
-  try { cached = JSON.parse($store.get('aichat_models_cache') || 'null') } catch(e) {}
-  try { cachedTime = Number($store.get('aichat_models_time') || 0) } catch(e) {}
+  try { cached = JSON.parse($cache.get('opencode_models_cache') || 'null') } catch(e) {}
+  try { cachedTime = Number($cache.get('opencode_models_time') || 0) } catch(e) {}
   if (!force && cached && now - cachedTime < 60000) return { models: cached, cached: true }
   const parseList = (raw) => {
     if (!raw) return []
@@ -3402,8 +3376,8 @@ $fend('models', async (data) => {
     console.log('[models]' + (force ? ' force-refresh' : '') + ' raw:', stripAnsi(raw).trim())
     const list = parseList(raw)
     if (list.length) {
-      $store.set('aichat_models_cache', JSON.stringify(list))
-      $store.set('aichat_models_time', String(Date.now()))
+      $cache.set('opencode_models_cache', JSON.stringify(list))
+      $cache.set('opencode_models_time', String(Date.now()))
       return { models: list }
     }
   } catch(e) {
@@ -3412,36 +3386,11 @@ $fend('models', async (data) => {
   return { models: cached || [] }
 })
 
-$fend('sessions', () => {
-  try {
-    const raw = $store.get('aichat_sessions') || '[]'
-    const local = JSON.parse(raw)
-    const raw2 = $store.get('aichat_pinned_sessions') || '[]'
-    const pinned = JSON.parse(raw2)
-    return { sessions: local, pinned: pinned }
-  } catch(e) {
-    return { sessions: [], pinned: [] }
-  }
-})
-
-$fend('delete_session', (data) => {
-  if (!data || !data.id) return { ok: false }
-  try {
-    const raw = $store.get('aichat_sessions') || '[]'
-    let list = JSON.parse(raw)
-    list = list.filter((s) => { return s.id !== data.id })
-    $store.set('aichat_sessions', JSON.stringify(list))
-    return { ok: true }
-  } catch(e) {
-    return { ok: false, error: e.message }
-  }
-})
-
 $fend('opencode_sessions', async () => {
   const now = Date.now()
   let cached, cachedTime
-  try { cached = JSON.parse($store.get('aichat_oc_sessions_cache') || 'null') } catch(e) {}
-  try { cachedTime = Number($store.get('aichat_oc_sessions_time') || 0) } catch(e) {}
+  try { cached = JSON.parse($cache.get('opencode_sessions_cache') || 'null') } catch(e) {}
+  try { cachedTime = Number($cache.get('opencode_sessions_time') || 0) } catch(e) {}
 
   if (cached && now - cachedTime < 15000) return { sessions: cached, cached: true }
   let svc = { url: '', auth: '' }
@@ -3487,8 +3436,8 @@ $fend('opencode_sessions', async () => {
     req.end()
   })
   if (sessions) {
-    $store.set('aichat_oc_sessions_cache', JSON.stringify(sessions))
-    $store.set('aichat_oc_sessions_time', String(Date.now()))
+    $cache.set('opencode_sessions_cache', JSON.stringify(sessions))
+    $cache.set('opencode_sessions_time', String(Date.now()))
     return { sessions: sessions }
   }
   if (cached) return { sessions: cached }
@@ -3504,9 +3453,9 @@ $fend('opencode_delete_session', async (data) => {
   }
   try {
     let cache = []
-    try { cache = JSON.parse($store.get('aichat_oc_sessions_cache') || '[]') } catch(e) {}
+    try { cache = JSON.parse($cache.get('opencode_sessions_cache') || '[]') } catch(e) {}
     if (Array.isArray(cache)) {
-      $store.set('aichat_oc_sessions_cache', JSON.stringify(cache.filter((s) => { return s && s.id !== data.id })))
+      $cache.set('opencode_sessions_cache', JSON.stringify(cache.filter((s) => { return s && s.id !== data.id })))
     }
   } catch(e2) {}
   return { ok: true }
