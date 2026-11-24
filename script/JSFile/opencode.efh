@@ -1850,6 +1850,50 @@ const toolArg = (inp) => {
   return arg
 }
 
+// CodeMode 会把多个真实工具调用包在一次 execute 里；
+// 原始参数可能是对象，这里统一转成一行可显示文本。
+const toolArgText = (inp) => {
+  if (inp == null) return ''
+  if (typeof inp === 'string') return inp
+  let arg = (inp && typeof inp === 'object') ? toolArg(inp) : ''
+  if (!arg) {
+    try { arg = JSON.stringify(inp) } catch(e) { arg = String(inp) }
+  }
+  if (arg.length > 200) arg = arg.slice(0, 200) + ' …'
+  return arg
+}
+
+const nestedToolCalls = (meta) => {
+  const rows = meta && meta.toolCalls
+  return Array.isArray(rows) ? rows : []
+}
+
+const nestedToolName = (row) => {
+  return (row && (row.tool || row.name)) || 'tool'
+}
+
+const emitNestedTools = (sendRef, seen, callId, meta) => {
+  const rows = nestedToolCalls(meta)
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i] || {}
+    const key = callId + ':' + i
+    const name = nestedToolName(row)
+    const status = row.status || ''
+    const prev = seen[key]
+    if (!prev) {
+      seen[key] = { status: status }
+      const arg = toolArgText(row.input)
+      sendRef('↳ ◈ ' + name + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
+      if (status === 'error') sendRef('↳ ✗ ' + name + ' failed', 'tool')
+      else if (status === 'completed') sendRef('↳ ✓ ' + name + ' done', 'tool')
+    } else if (status && status !== prev.status) {
+      prev.status = status
+      if (status === 'error') sendRef('↳ ✗ ' + name + ' failed', 'tool')
+      else if (status === 'completed') sendRef('↳ ✓ ' + name + ' done', 'tool')
+    }
+  }
+}
+
 const IS_WIN = process.platform === 'win32'
 const IS_PAAS = !!process.env.PAAS
 const DEVNULL = IS_WIN ? 'nul' : '/dev/null'
@@ -2319,9 +2363,19 @@ const convSessionMessages = (msgs) => {
           }
           if (typeof out2 === 'object' && out2 !== null) out2 = JSON.stringify(out2)
           const status = state.status || ''
-          // 与流式一致：◈ 工具 · 参数 → 输出内容 → ✓/✗ 收尾标识
+          // 与流式一致：◈ 工具 · 参数 → CodeMode 内层工具 → 输出内容 → ✓/✗ 收尾标识
           const toolName = p.name || 'tool'
           cur.parts.push({ t: 'ref', c: '◈ ' + toolName + (arg ? ' · ' + maskSecrets(arg) : ''), cls: 'tool' })
+          for (const row of nestedToolCalls(state.metadata)) {
+            const innerName = nestedToolName(row)
+            const innerArg = toolArgText(row.input)
+            cur.parts.push({ t: 'ref', c: '↳ ◈ ' + innerName + (innerArg ? ' · ' + maskSecrets(innerArg) : ''), cls: 'tool' })
+            if (row.status === 'error') {
+              cur.parts.push({ t: 'ref', c: '↳ ✗ ' + innerName + ' failed', cls: 'tool' })
+            } else if (row.status === 'completed') {
+              cur.parts.push({ t: 'ref', c: '↳ ✓ ' + innerName + ' done', cls: 'tool' })
+            }
+          }
           if (out2) cur.parts.push({ t: 'out', c: maskSecrets(out2) })
           if (status === 'error') {
             cur.parts.push({ t: 'ref', c: '✗ ' + toolName + ' failed', cls: 'tool' })
@@ -2388,6 +2442,7 @@ const runCliMode = async (data, runId, perf) => {
   let runSessionId = ''
   let seenSessionSent = false
   const seenTools = {}
+  const nestedSeenTools = {}
   const lastToolOut = {}
   const runningTools = {}
   let toolSeq = 0
@@ -2531,6 +2586,7 @@ const runCliMode = async (data, runId, perf) => {
           seenTools[callId] = true
           sendRef('◈ ' + (part.tool || 'tool'), 'tool')
         }
+        emitNestedTools(sendRef, nestedSeenTools, callId, st.metadata)
         if (!runningTools[callId]) runningTools[callId] = { tool: part.tool || 'tool', arg: arg, started: Date.now() }
         if (out) runningTools[callId].lastOutput = out
         runningTools[callId].lastUpdate = Date.now()
@@ -2541,10 +2597,12 @@ const runCliMode = async (data, runId, perf) => {
           seenTools[callId] = true
           sendRef('◈ ' + (part.tool || 'tool') + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
         }
+        emitNestedTools(sendRef, nestedSeenTools, callId, st.metadata)
         sendRef('✓ ' + (part.tool || 'tool') + ' done', 'tool')
         if (out) emitOut(lastToolOut, callId, out, (d) => { send('out', { content: d }) })
       } else if (st.status === 'error') {
         delete runningTools[callId]
+        emitNestedTools(sendRef, nestedSeenTools, callId, st.metadata)
         sendRef('✗ ' + (part.tool || 'tool') + ' failed', 'tool')
         if (out) emitOut(lastToolOut, callId, out, (d) => { send('out', { content: d }) })
       }
@@ -2702,6 +2760,7 @@ $fend('start', async (data) => {
       let compactDelta = ''
       let compactReason = ''
       const seenTools = {}
+      const nestedSeenTools = {}
       const lastToolOut = {}
       const runningTools = {}
       let toolSeq = 0
@@ -2981,9 +3040,11 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
               sendRef('◈ ' + ((rt && rt.tool) || 'tool') + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
             }
           }
+          // CodeMode 的 execute 会在这里持续推送内层工具行（toolCalls）
+          emitNestedTools(sendRef, nestedSeenTools, callId, p.metadata)
           return
         }
-        if (ev.type === 'session.tool.success' || ev.type === 'session.tool.error') {
+        if (ev.type === 'session.tool.success' || ev.type === 'session.tool.failed' || ev.type === 'session.tool.error') {
           const callId = p.id || ('tool#' + toolSeq)
           const rt = runningTools[callId]
           const toolName = (rt && rt.tool) || 'tool'
@@ -2993,11 +3054,13 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
               seenTools[callId] = true
               sendRef('◈ ' + toolName + (rt && rt.arg ? ' · ' + maskSecrets(rt.arg) : ''), 'tool')
             }
+            emitNestedTools(sendRef, nestedSeenTools, callId, p.metadata)
             // 先推工具内容再收尾，保证 ✓ done 在输出之后
             const out = toolOut(p.content)
             if (out) emitOut(lastToolOut, callId, out, (d) => { sseChat(runId, { type: 'out', content: d }) })
             sendRef('✓ ' + toolName + ' done', 'tool')
           } else {
+            emitNestedTools(sendRef, nestedSeenTools, callId, p.metadata)
             const out = toolOut(p.content || p.error)
             if (out) emitOut(lastToolOut, callId, out, (d) => { sseChat(runId, { type: 'out', content: d }) })
             sendRef('✗ ' + toolName + ' failed', 'tool')
