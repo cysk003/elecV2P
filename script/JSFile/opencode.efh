@@ -729,7 +729,7 @@
           { id: 'groq', name: 'groq', hint: '' },
         ],
         sseMain: null, mainReady: false, sseHandlers: {}, switching: false,
-        _lastRunSession: ''
+        _lastRunSession: '', _lastPrompt: '', _sessionsAt: 0, _sessionsReq: null
       }
     },
     computed: {
@@ -871,12 +871,17 @@
         return rc
       },
       toggleDropdown(which) {
-        this.dropdown = this.dropdown === which ? '' : which
+        const opening = this.dropdown !== which
+        this.dropdown = opening ? which : ''
+        // 会话列表按需刷新，避免每次对话结束后都打 fend
+        if (opening && which === 'session' && Date.now() - this._sessionsAt > 5000) {
+          this.loadSessions({ skipModels: true })
+        }
       },
       viewAll() {
         this.dropdown = ''
         this.sessionPanelOpen = true
-        this.loadSessions()
+        if (Date.now() - this._sessionsAt > 5000) this.loadSessions({ skipModels: true })
       },
       showNotify(msg, ok) {
         this.notifyMsg = msg
@@ -885,15 +890,26 @@
         clearTimeout(notifyTimer)
         notifyTimer = setTimeout(() => { this.notifyShow = false }, 6000)
       },
-      loadSessions() {
+      loadSessions(opts) {
+        if (this._sessionsReq) return this._sessionsReq
         const self = this
+        const o = opts || {}
         this.loading = true
-        return this.fetchFend('models', {}, 15000).catch((e) => { self.showNotify('models: ' + e.message, false); return { models: [] } }).then((m) => {
+        const modelsP = o.skipModels
+          ? Promise.resolve({ models: this.models })
+          : this.fetchFend('models', {}, 15000).catch((e) => { self.showNotify('models: ' + e.message, false); return { models: [] } })
+        const req = modelsP.then((m) => {
           self.models = (m && m.models) || []
           return self.fetchFend('opencode_sessions', {}, 8000).catch((e) => { self.showNotify('opencode sessions: ' + e.message, false); return { sessions: [] } })
         }).then((oc) => {
           if (oc && oc.sessions) self.sessions = oc.sessions
-        }).finally(() => { self.loading = false })
+          self._sessionsAt = Date.now()
+        }).finally(() => {
+          self.loading = false
+          self._sessionsReq = null
+        })
+        this._sessionsReq = req
+        return req
       },
       fetchFend(key, data, timeout) {
         return fetch('', {
@@ -923,14 +939,15 @@
           self.showNotify('Refresh models: ' + e.message, false)
         }).finally(() => { self.modelLoading = false })
       },
-      selectSession(id) {
+      selectSession(id, opts) {
+        const o = opts || {}
         const prev = this.sessionId
         this.sessionId = id
         localStorage.setItem('opencode_last_session', id)
         this.dropdown = ''
-        this.loadSessions()
-        this.syncCtx(id)
-        if (!(this.busy && id === prev)) this.loadSessionMessages(id)
+        if (!o.skipList) this.loadSessions({ skipModels: true })
+        if (!o.skipCtx) this.syncCtx(id)
+        if (!o.skipMessages && !(this.busy && id === prev)) this.loadSessionMessages(id)
       },
       loadSessionMessages(id) {
         const self = this
@@ -1138,6 +1155,7 @@
           return
         }
         this.saveHistory(prompt)
+        this._lastPrompt = prompt
         this.inputText = ''
         this.$nextTick(() => { self.autosize() })
         this.busy = true
@@ -1242,6 +1260,16 @@
             if (data.type === 'session') {
               self.sessionId = data.id || ''
               self._lastRunSession = self.sessionId || self._lastRunSession
+              // 新会话先本地入列，done 后无需再拉服务端列表
+              if (self.sessionId && !self.sessions.some((s) => { return s && s.id === self.sessionId })) {
+                self.sessions.unshift({
+                  id: self.sessionId,
+                  title: self._lastPrompt || self.sessionId.slice(0, 10),
+                  prompt: self._lastPrompt || '',
+                  created: Date.now(),
+                  updated: Date.now()
+                })
+              }
               try {
                 if (self.sessionId) localStorage.setItem('opencode_last_session', self.sessionId)
               } catch(e) {}
@@ -1340,15 +1368,19 @@
               self.busy = false
               self.runId = ''
               self.todos = []
-              self.loadSessions()
-              // 兜底：若 sessionId 仍为空（后端 session 事件未送达），选中本次 run 实际使用的会话，
-              // 而不要盲选 sessions[0]，否则会加载成另一个会话的历史。
-              if (!self.sessionId && self._lastRunSession) {
-                self.selectSession(self._lastRunSession)
-              } else if (!self.sessionId) {
-                self.loadSessions().then(() => {
-                  if (self.sessions.length > 0) self.selectSession(self.sessions[0].id)
-                })
+              // done 后不再拉 models/sessions：新会话已由 session 帧本地入列，
+              // 列表只在用户展开下拉/面板时按需刷新，避免每次对话都触发 fend。
+              if (!self.sessionId) {
+                const sid = self._lastRunSession
+                if (sid) {
+                  self.selectSession(sid, { skipList: true, skipCtx: true, skipMessages: true })
+                } else {
+                  self.loadSessions({ skipModels: true }).then(() => {
+                    if (!self.sessionId && self.sessions.length > 0) {
+                      self.selectSession(self.sessions[0].id, { skipList: true, skipCtx: true, skipMessages: true })
+                    }
+                  })
+                }
               }
               self.scrollBottom()
               return
@@ -1816,7 +1848,6 @@ const { spawn, exec } = require('child_process')
 const OC_BIN = 'opencode'
 
 const stripAnsi = (s) => { return String(s).replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '').replace(/\r/g, '') }
-const isAlive = (pid) => { try { process.kill(Number(pid), 0); return true } catch(e) { return false } }
 
 const SECRET_MASK = '***'
 const SECRET_RE = /((?:api[_-]?key|access_token|auth[_-]?token|api_token|client_secret|session_id|sessionid|secret|password|passwd|token))(["']?)(\s*)([:=])(\s*)(?:"([^"]*)"|'([^']*)'|([^\s,;{}]+))/gi
@@ -2122,7 +2153,7 @@ const apiPatch = (path, body) => apiRequest('PATCH', path, body)
 const apiDelete = (path) => apiRequest('DELETE', path)
 
 const getRunMode = () => {
-  try { return $store.get('opencode_run_mode') === 'run' ? 'run' : 'serve' } catch(e) { return 'serve' }
+  try { return $cache.get('opencode_run_mode') === 'run' ? 'run' : 'serve' } catch(e) { return 'serve' }
 }
 
 const syncRunCache = (sessionId, newTitle) => {
@@ -2147,10 +2178,6 @@ const syncRunCache = (sessionId, newTitle) => {
 
 const stopServe = () => {
   try { shutdownServer() } catch(e) {}
-  try {
-    const pid = $store.get('opencode_server_pid')
-    if (pid && isAlive(pid)) { try { process.kill(Number(pid), 'SIGTERM') } catch(e) {} }
-  } catch(e) {}
 }
 
 const emitOut = (lastStore, callId, out, sendFn) => {
@@ -2827,7 +2854,7 @@ $fend('mode', async () => {
 
 $fend('set_mode', async (data) => {
   const mode = (data && data.mode === 'run') ? 'run' : 'serve'
-  try { $store.set('opencode_run_mode', mode) } catch(e) {}
+  try { $cache.set('opencode_run_mode', mode) } catch(e) {}
   if (mode === 'run') {
     stopServe()
     return { ok: true, mode: mode, serverUp: false }
