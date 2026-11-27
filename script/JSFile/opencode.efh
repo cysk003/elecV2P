@@ -74,6 +74,7 @@
       --fc: #e6edf3; --fc2: #7d8590; --fc3: #484f58;
       --ac: #58a6ff; --ok: #3fb950; --del: #f85149;
       --bd: #30363d; --code-bk: #0d1117;
+      --dock-h: 64px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -81,7 +82,11 @@
       background: var(--bk); color: var(--fc); height: 100vh;
       display: flex; flex-direction: column; overflow: hidden;
     }
-    #app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    /* 底部输入浮层脱离文档流，这里预留它的高度，避免遮住消息和面板 */
+    #app {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+      padding-bottom: calc(var(--dock-h) + 20px + env(safe-area-inset-bottom, 0px));
+    }
     .header {
       display: flex; align-items: center; gap: 10px; padding: 10px 16px; position: relative;
       background: var(--bk2); border-bottom: 1px solid var(--bd); flex-shrink: 0;
@@ -274,32 +279,59 @@
     .section-label {
       font-size: 11px; color: var(--fc3); padding: 4px 12px 2px; margin-top: 4px;
     }
+    /* 底部浮动输入坞：半透明毛玻璃 + 圆角 + 阴影，类似 iOS 的悬浮输入 */
+    .cmd-wrap {
+      position: fixed; z-index: 90;
+      left: calc(12px + env(safe-area-inset-left, 0px));
+      right: calc(12px + env(safe-area-inset-right, 0px));
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      max-width: 760px; margin: 0 auto;
+    }
     .input-bar {
-      display: flex; gap: 8px; padding: 12px 16px;
-      background: var(--bk2); border-top: 1px solid var(--bd); flex-shrink: 0;
+      display: flex; align-items: flex-end; gap: 8px; padding: 8px;
+      border-radius: 22px; border: 1px solid rgba(255,255,255,.12);
+      background: rgba(28,33,40,.82);
+      box-shadow: 0 14px 38px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
     }
     .input-bar textarea {
-      flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--bd);
-      background: var(--bk3); color: var(--fc); font-family: inherit; font-size: 14px;
-      resize: none; outline: none; min-height: 42px; max-height: 160px;
+      flex: 1; padding: 10px 14px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.05); color: var(--fc); font-family: inherit; font-size: 14px;
+      resize: none; outline: none; min-height: 44px; max-height: 160px; overflow-y: hidden;
+      transition: border-color .18s, box-shadow .18s;
     }
     .input-bar textarea::placeholder { color: var(--fc3); }
-    .input-bar textarea:focus { border-color: var(--ac); }
-    .input-bar button {
-      padding: 0 18px; border: none; border-radius: 8px;
-      background: var(--ac); color: #000; font-weight: bold; font-size: 14px;
-      cursor: pointer; flex-shrink: 0;
+    .input-bar textarea:focus {
+      border-color: rgba(88,166,255,.55);
+      box-shadow: 0 0 0 3px rgba(88,166,255,.12);
     }
-    .input-bar button:disabled { opacity: .4; cursor: not-allowed; }
-    .cmd-wrap { position: relative; flex-shrink: 0; }
+    .input-bar button {
+      min-width: 68px; min-height: 44px; padding: 0 16px;
+      border: 1px solid rgba(255,255,255,.18); border-radius: 15px;
+      background: linear-gradient(180deg, #7cc0ff, var(--ac));
+      color: #04121f; font-weight: bold; font-size: 14px;
+      cursor: pointer; flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(88,166,255,.28);
+    }
+    .input-bar button.stop {
+      background: rgba(248,81,73,.16); border-color: rgba(248,81,73,.5);
+      color: #ff9b95; box-shadow: none;
+    }
+    .input-bar button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
     .cmd-dropdown {
-      position: absolute; left: 16px; right: 16px; bottom: calc(100% + 4px);
-      background: var(--bk2); border: 1px solid var(--bd); border-radius: 10px;
-      box-shadow: 0 6px 24px rgba(0,0,0,.35); max-height: 220px; overflow-y: auto; z-index: 50;
+      position: absolute; left: 0; right: 0; bottom: calc(100% + 8px);
+      background: rgba(28,33,40,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 18px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.5); max-height: 220px; overflow-y: auto; z-index: 50;
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
     }
     .cmd-item {
       display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; cursor: pointer;
     }
+    .cmd-item:first-child { border-radius: 18px 18px 0 0; }
+    .cmd-item:last-child { border-radius: 0 0 18px 18px; }
     .cmd-item + .cmd-item { border-top: 1px solid var(--bd); }
     .cmd-item.active, .cmd-item:hover { background: var(--bk3); }
     .cmd-item .name { color: var(--ac); font-weight: bold; font-family: monospace; flex-shrink: 0; }
@@ -382,8 +414,9 @@
     .mode-actions button:hover { filter: brightness(1.1); }
     .mode-actions button:disabled { opacity: .5; cursor: not-allowed; }
     .notify {
-      position: fixed; bottom: 68px; left: 50%; transform: translateX(-50%);
-      padding: 6px 14px; border-radius: 6px; font-size: 12px; z-index: 9998;
+      position: fixed; bottom: calc(var(--dock-h) + 28px + env(safe-area-inset-bottom, 0px));
+      left: 50%; transform: translateX(-50%);
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; z-index: 9998;
       background: var(--ok); color: #000; opacity: 0; transition: opacity .25s;
       pointer-events: none; white-space: nowrap;
     }
@@ -505,16 +538,19 @@
       .q-actions, .p-actions { flex-wrap: wrap; }
       .q-actions button, .p-actions button { min-height: 36px; font-size: 12px; }
       .p-actions button { min-width: 30%; padding: 8px 6px; }
-      .cmd-dropdown { left: 8px; right: 8px; max-height: 40vh; -webkit-overflow-scrolling: touch; }
-      .input-bar {
-        gap: 6px; padding: 8px 10px;
-        padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      #app { padding-bottom: calc(var(--dock-h) + 14px + env(safe-area-inset-bottom, 0px)); }
+      .cmd-wrap {
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        right: calc(8px + env(safe-area-inset-right, 0px));
+        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
       }
+      .cmd-dropdown { left: 0; right: 0; bottom: calc(100% + 6px); max-height: 40vh; -webkit-overflow-scrolling: touch; }
+      .input-bar { gap: 6px; padding: 6px; border-radius: 24px; }
       .input-bar textarea {
-        font-size: 16px; min-height: 38px; max-height: 120px;
-        padding: 8px 10px; -webkit-overflow-scrolling: touch;
+        font-size: 16px; min-height: 40px; max-height: 120px;
+        padding: 8px 12px; border-radius: 18px; -webkit-overflow-scrolling: touch;
       }
-      .input-bar button { min-height: 38px; padding: 0 12px; font-size: 13px; }
+      .input-bar button { min-width: 58px; min-height: 40px; padding: 0 10px; font-size: 13px; border-radius: 17px; }
       .session-panel { width: min(320px, 86vw); }
       .session-list, .reasoning-body { -webkit-overflow-scrolling: touch; }
       .install-overlay .cmd, .install-overlay .log { max-width: 92%; width: 100%; }
@@ -524,10 +560,7 @@
         width: 100%; max-width: 92%;
       }
       .mode-overlay .mode-item { padding: 10px 12px; }
-      .notify {
-        bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-        max-width: 90vw; white-space: normal; text-align: center;
-      }
+      .notify { max-width: 90vw; white-space: normal; text-align: center; }
     }
     @media (max-width: 420px) {
       /* 窄屏也保留完整数字，只压缩进度条和间距 */
@@ -727,7 +760,7 @@
     </div>
   </div>
 
-  <div class="cmd-wrap">
+  <div class="cmd-wrap" ref="cmdWrap">
     <div class="cmd-dropdown" v-if="cmdOpen && cmdFiltered.length">
       <div class="cmd-item" v-for="(c, ci) in cmdFiltered" :key="c.name" :class="{active: ci === cmdIdx}" @mousedown.prevent="pickCmd(c)">
         <span class="name">/{{ c.name }}</span>
@@ -735,9 +768,9 @@
       </div>
     </div>
     <div class="input-bar">
-      <textarea ref="inputEl" rows="1" placeholder="Type a message... (Enter to send, Ctrl+Enter for newline)" v-model="inputText" @input="onInput" @keydown="onKey"></textarea>
-      <button v-if="busy" @click="stop()">Stop</button>
-      <button @click="send()" :disabled="busy">Send</button>
+      <textarea ref="inputEl" rows="1" :placeholder="placeholderText" v-model="inputText" @input="onInput" @keydown="onKey"></textarea>
+      <button v-if="busy" class="stop" @click="stop()" title="Stop">Stop</button>
+      <button @click="send()" :disabled="busy" title="Send (Enter)">Send</button>
     </div>
   </div>
 </div>
@@ -848,6 +881,7 @@
     data() {
       return {
         busy: false, sessionId: '', sessions: [], models: [], currentModel: '',
+        isCompact: typeof window !== 'undefined' && window.innerWidth <= 640,
         deleting: {}, messages: [], inputText: '', todos: [], runId: '',
         commands: [], cmdOpen: false, cmdIdx: -1,
         histList: [], histIdx: -1, histDraft: '',
@@ -899,6 +933,10 @@
           return !q || c.name.toLowerCase().indexOf(q) === 0 || c.description.toLowerCase().indexOf(q) >= 0
         })
         return out.slice(0, 8)
+      },
+      placeholderText() {
+        // 窄屏用短提示，避免 placeholder 折行撑高输入框
+        return this.isCompact ? 'Message…' : 'Type a message... (Enter to send, Ctrl+Enter for newline)'
       },
       ctxLabel() {
         if (!this.ctxLimit) return ''
@@ -1127,8 +1165,25 @@
       autosize() {
         const el = this.$refs.inputEl
         if (!el) return
+        // 只按真实输入内容计算高度，避免 placeholder 折行把输入框撑高
+        const ph = el.placeholder
+        el.placeholder = ''
         el.style.height = 'auto'
-        el.style.height = Math.min(el.scrollHeight, 160) + 'px'
+        const max = this.isCompact ? 120 : 160
+        const natural = el.scrollHeight
+        el.style.height = Math.min(natural, max) + 'px'
+        el.style.overflowY = natural > max ? 'auto' : 'hidden'
+        el.placeholder = ph
+        this.syncDockHeight()
+      },
+      syncDockHeight() {
+        const wrap = this.$refs.cmdWrap
+        if (!wrap) return
+        const h = Math.ceil(wrap.getBoundingClientRect().height)
+        if (!h) return
+        const root = document.documentElement
+        const v = h + 'px'
+        if (root.style.getPropertyValue('--dock-h') !== v) root.style.setProperty('--dock-h', v)
       },
       onInput() {
         this.autosize()
@@ -1949,6 +2004,18 @@
     mounted() {
       const self = this
       document.addEventListener('click', () => { self.dropdown = '' })
+
+      // 浮动输入坞高度随输入框变化，实时同步给布局预留空间
+      const onResize = () => {
+        self.isCompact = window.innerWidth <= 640
+        self.autosize()
+      }
+      this.$nextTick(() => { self.autosize() })
+      window.addEventListener('resize', onResize)
+      if (window.ResizeObserver && this.$refs.cmdWrap) {
+        self._dockObserver = new ResizeObserver(() => { self.syncDockHeight() })
+        self._dockObserver.observe(this.$refs.cmdWrap)
+      }
 
       const mainEs = new EventSource('/sse/elecV2P/opencode-main')
       self.sseMain = mainEs
