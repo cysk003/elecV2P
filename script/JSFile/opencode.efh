@@ -3,9 +3,71 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OpenCode">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>
+  // 单文件 PWA 元数据：manifest 和图标全部内联，不依赖服务器上任何额外文件。
+  // start_url / scope 按当前访问地址自动生成，因此换域名、换端口、换路径都能直接用。
+  (function () {
+    try {
+      // 图标不写死 base64，用 canvas 在运行时画一个字母 0，几行代码替代几 KB 字符
+      var makeIcon = function (size) {
+        try {
+          var c = document.createElement('canvas')
+          c.width = c.height = size
+          var x = c.getContext('2d')
+          x.fillStyle = '#0d1117'
+          x.fillRect(0, 0, size, size)
+          x.fillStyle = '#58a6ff'
+          x.font = 'bold ' + Math.round(size * 0.68) + 'px sans-serif'
+          x.textAlign = 'center'
+          x.textBaseline = 'middle'
+          x.fillText('0', size / 2, size / 2 + size * 0.04)
+          return c.toDataURL('image/png')
+        } catch (e) { return '' }
+      }
+      var icon180 = makeIcon(180)
+      var icon192 = makeIcon(192)
+      var icon512 = makeIcon(512)
+      var origin = location.origin || (location.protocol + '//' + location.host)
+      var path = location.pathname || '/'
+      // 保留必要的 query（如 /run/?target=...），但剔除 token/cookie，避免泄露
+      var qs = location.search || ''
+      qs = qs.replace(/([?&])(?:token|cookie)=[^&]*/gi, '')
+      if (qs.charAt(0) === '&') qs = '?' + qs.slice(1)
+      if (qs === '?') qs = ''
+      var start = origin + path + qs
+      var scope = origin + (path.replace(/\/[^/]*$/, '/') || '/')
+      var manifest = {
+        name: 'OpenCode', short_name: 'OpenCode', id: start,
+        description: 'OpenCode AI chat', lang: 'zh-CN',
+        start_url: start, scope: scope, display: 'standalone', orientation: 'any',
+        theme_color: '#0d1117', background_color: '#0d1117',
+        prefer_related_applications: false,
+        icons: [
+          { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+          { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+        ]
+      }
+      var ml = document.createElement('link')
+      ml.rel = 'manifest'
+      ml.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest))
+      document.head.appendChild(ml)
+      if (icon180) {
+        var tl = document.createElement('link')
+        tl.rel = 'apple-touch-icon'
+        tl.href = icon180
+        document.head.appendChild(tl)
+      }
+    } catch (e) {}
+  })();
+  </script>
   <title>OpenCode.efh By elecV2</title>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js" referrerpolicy="no-referrer"></script>
   <style>
     :root {
       --bk: #0d1117; --bk2: #161b22; --bk3: #1c2128;
@@ -400,6 +462,86 @@
     .p-always:hover { border-color: var(--ac); color: var(--ac); }
     .p-reject { background: var(--bk3); color: var(--del); border: 1px solid var(--del); }
     .p-reject:hover { background: rgba(248,81,73,.1); }
+
+    /* 移动端：压缩头部、增大触控区、避免 iOS 输入框自动缩放 */
+    @media (max-width: 640px) {
+      body { height: 100vh; height: 100dvh; -webkit-tap-highlight-color: transparent; }
+      .header {
+        flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px;
+        padding-top: calc(8px + env(safe-area-inset-top, 0px));
+      }
+      .header h1 { font-size: 14px; }
+      .header .ver { display: none; }
+      .header .spacer { display: none; }
+      .header .load { position: static; transform: none; font-size: 16px; }
+      .header .dropdown-trigger { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+      .header .dropdown-trigger > span:first-child,
+      .header .dropdown-trigger > b {
+        display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+        vertical-align: bottom;
+      }
+      .header .dropdown-trigger + .dropdown-trigger { margin-left: 0; }
+      .header button { min-height: 30px; padding: 4px 9px; font-size: 12px; }
+      .ctx { order: 10; margin-right: 0; padding: 2px 6px; font-size: 10px; gap: 4px; }
+      .ctx-num { color: var(--fc); font-weight: 600; }
+      .ctx-bar { width: 44px; }
+      .dropdown, #modelDropdown {
+        position: fixed; top: 96px; left: 8px; right: 8px;
+        min-width: 0; max-width: none; max-height: 55vh;
+        -webkit-overflow-scrolling: touch;
+      }
+      .messages { padding: 10px; gap: 8px; -webkit-overflow-scrolling: touch; }
+      .welcome { font-size: 14px; }
+      .msg { max-width: 96%; padding: 8px 10px; font-size: 13px; }
+      .msg .ref { font-size: 11px; }
+      .msg .tool-out { font-size: 11px; max-height: 200px; padding: 6px 8px; }
+      .msg.assistant pre { padding: 10px; }
+      .msg.assistant code, .msg.assistant pre code { font-size: 12px; }
+      .todo-panel { padding: 6px 10px; max-height: 110px; -webkit-overflow-scrolling: touch; }
+      .question-panel, .permission-panel {
+        padding: 8px 10px; max-height: 50%;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      }
+      .q-actions, .p-actions { flex-wrap: wrap; }
+      .q-actions button, .p-actions button { min-height: 36px; font-size: 12px; }
+      .p-actions button { min-width: 30%; padding: 8px 6px; }
+      .cmd-dropdown { left: 8px; right: 8px; max-height: 40vh; -webkit-overflow-scrolling: touch; }
+      .input-bar {
+        gap: 6px; padding: 8px 10px;
+        padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      }
+      .input-bar textarea {
+        font-size: 16px; min-height: 38px; max-height: 120px;
+        padding: 8px 10px; -webkit-overflow-scrolling: touch;
+      }
+      .input-bar button { min-height: 38px; padding: 0 12px; font-size: 13px; }
+      .session-panel { width: min(320px, 86vw); }
+      .session-list, .reasoning-body { -webkit-overflow-scrolling: touch; }
+      .install-overlay .cmd, .install-overlay .log { max-width: 92%; width: 100%; }
+      .install-overlay .log { max-height: 35vh; }
+      .login-overlay, .mode-overlay { padding: 16px; }
+      .login-select, .login-input, .mode-overlay .mode-item {
+        width: 100%; max-width: 92%;
+      }
+      .mode-overlay .mode-item { padding: 10px 12px; }
+      .notify {
+        bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+        max-width: 90vw; white-space: normal; text-align: center;
+      }
+    }
+    @media (max-width: 420px) {
+      /* 窄屏也保留完整数字，只压缩进度条和间距 */
+      .ctx { gap: 3px; }
+      .ctx-bar { width: 28px; }
+      .header .dropdown-trigger { max-width: 32vw; }
+    }
+    @media (hover: none) {
+      .session-item .s-del { opacity: .6; }
+      .header .dropdown-trigger:hover b { text-decoration: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
@@ -513,7 +655,7 @@
     <div class="spacer"></div>
     <span class="ctx" v-if="ctxLimit" :title="ctxUsed + ' / ' + ctxLimit + ' tokens'">
       <span class="ctx-bar" :class="{ warn: ctxPct >= 80 && ctxPct < 95, danger: ctxPct >= 95 }"><i :style="ctxStyle"></i></span>
-      <span class="ctx-num">{{ ctxLabel }} · {{ ctxPct }}%</span>
+      <span class="ctx-num">{{ ctxLabel }}</span><span class="ctx-pct"> · {{ ctxPct }}%</span>
     </span>
     <button class="mode-btn" :class="{run: runMode==='run'}" @click="toggleRunMode()" :title="runMode==='run' ? 'opencode run mode — one-shot per message, no resident server' : 'opencode serve mode — resident server, falls back to run'">{{ runMode === 'run' ? 'run' : 'serve' }}</button>
     <button @click="openLogin()" title="Login with an API key">key</button>
@@ -1879,6 +2021,7 @@ const editTexts = (inp) => {
 // diff 行直接进 tool-out 引用块，用 ANSI 颜色区分 -/+（renderOut 会转成 span）
 const DIFF_MINUS = '\u001b[91m'
 const DIFF_PLUS = '\u001b[92m'
+const DIFF_HUNK = '\u001b[96m'
 const DIFF_RESET = '\u001b[0m'
 
 const toolDiffLines = (inp, prefix) => {
@@ -1898,6 +2041,23 @@ const toolDiffLines = (inp, prefix) => {
   add('-', e.old)
   add('+', e.new)
   return lines
+}
+
+// OpenCode v2 的 edit 工具正文只有 -/+ 预览，不带行号；
+// metadata.files[].patch 里的 unified diff 才有 @@ -旧行,+新行 @@，把 hunk 头提出来一起显示。
+const toolDiffHunks = (meta) => {
+  const files = meta && meta.files
+  if (!Array.isArray(files)) return []
+  const out = []
+  for (let i = 0; i < files.length && out.length < 8; i++) {
+    const patch = files[i] && files[i].patch
+    if (typeof patch !== 'string') continue
+    const rows = patch.split('\n')
+    for (let j = 0; j < rows.length && out.length < 8; j++) {
+      if (/^@@\s/.test(rows[j])) out.push(DIFF_HUNK + rows[j].trim() + DIFF_RESET)
+    }
+  }
+  return out
 }
 
 const toolArg = (inp) => {
@@ -1998,6 +2158,19 @@ const collectToolDiff = (seen, diffText, callId, key, inp, prefix) => {
   diffText[callId] = (prev ? prev + '\n' : '') + block
 }
 
+// hunk 头放在 -/+ 行前面，读起来和 git diff 一致。
+const collectToolHunks = (seen, diffText, callId, key, meta, prefix) => {
+  if (seen[key]) return
+  const lines = toolDiffHunks(meta)
+  if (!lines.length) return
+  seen[key] = true
+  const block = lines.map((l) => (prefix || '') + l).join('\n')
+  const plain = (s) => s.replace(/\u001b\[\d+m/g, '').replace(/^↳\s*/gm, '')
+  const prev = diffText[callId] || ''
+  if (prev && plain(prev).indexOf(plain(block)) >= 0) return
+  diffText[callId] = block + (prev ? '\n' + prev : '')
+}
+
 const emitCombinedOut = (lastStore, diffText, callId, out, sendOut) => {
   const diff = diffText[callId] || ''
   delete diffText[callId]
@@ -2035,6 +2208,7 @@ const emitNestedTools = (sendRef, seen, diffText, doneQueue, callId, meta) => {
       const arg = toolArgText(row.input)
       sendRef('↳ ◈ ' + name + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
       collectToolDiff(seen, diffText, callId, key + ':diff', row.input, '↳ ')
+      collectToolHunks(seen, diffText, callId, key + ':hunks', row.metadata, '↳ ')
       if (status === 'error') queueDone('↳ ✗ ' + name + ' failed')
       else if (status === 'completed') queueDone('↳ ✓ ' + name + ' done')
     } else if (status && status !== prev.status) {
@@ -2514,12 +2688,14 @@ const convSessionMessages = (msgs) => {
           const toolName = p.name || 'tool'
           cur.parts.push({ t: 'ref', c: '◈ ' + toolName + (arg ? ' · ' + maskSecrets(arg) : ''), cls: 'tool' })
           const diffOut = []
+          for (const line of toolDiffHunks(state.metadata)) diffOut.push(line)
           for (const line of toolDiffLines(inp, '')) diffOut.push(line)
           const nestedDoneLines = []
           for (const row of nestedToolCalls(state.metadata)) {
             const innerName = nestedToolName(row)
             const innerArg = toolArgText(row.input)
             cur.parts.push({ t: 'ref', c: '↳ ◈ ' + innerName + (innerArg ? ' · ' + maskSecrets(innerArg) : ''), cls: 'tool' })
+            for (const line of toolDiffHunks(row.metadata)) diffOut.push('↳ ' + line)
             for (const line of toolDiffLines(row.input, '↳ ')) diffOut.push(line)
             if (row.status === 'error') nestedDoneLines.push('↳ ✗ ' + innerName + ' failed')
             else if (row.status === 'completed') nestedDoneLines.push('↳ ✓ ' + innerName + ' done')
@@ -3204,6 +3380,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
               sendRef('◈ ' + ((rt && rt.tool) || 'tool') + (arg ? ' · ' + maskSecrets(arg) : ''), 'tool')
             }
             collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', p.input, '')
+            collectToolHunks(nestedSeenTools, diffText, callId, callId + ':hunks', p.metadata, '')
           }
           // CodeMode 的 execute 会在这里持续推送内层工具行（toolCalls）
           emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, p.metadata)
@@ -3220,6 +3397,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
               sendRef('◈ ' + toolName + (rt && rt.arg ? ' · ' + maskSecrets(rt.arg) : ''), 'tool')
             }
             collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', rt && rt.input, '')
+            collectToolHunks(nestedSeenTools, diffText, callId, callId + ':hunks', p.metadata, '')
             emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, p.metadata)
             // diff + 工具输出合并成一个 out 块，再放内层工具收尾行和外层 ✓ done
             const out = toolOut(p.content)
@@ -3228,6 +3406,7 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
             sendRef('✓ ' + toolName + ' done', 'tool')
           } else {
             collectToolDiff(nestedSeenTools, diffText, callId, callId + ':diff', rt && rt.input, '')
+            collectToolHunks(nestedSeenTools, diffText, callId, callId + ':hunks', p.metadata, '')
             emitNestedTools(sendRef, nestedSeenTools, diffText, nestedDone, callId, p.metadata)
             const out = toolOut(p.content || p.error)
             emitCombinedOut(lastToolOut, diffText, callId, out, sendOut)
