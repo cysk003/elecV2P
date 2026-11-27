@@ -221,6 +221,41 @@
     .stream-par.reasoning { color: #a78bfa; font-style: italic; opacity: .75; font-size: 13px; }
     .stream-par.compact { color: #93c5fd; font-size: 13px; }
     .cursor { display: inline-block; width: 7px; height: 16px; background: var(--ac); animation: blink .7s infinite; vertical-align: text-bottom; margin-left: 2px; }
+    /* 右侧 prompt 时间线：每个用户提问一个圆点，悬停显示完整 prompt */
+    .prompt-timeline {
+      position: fixed; right: 18px; top: 50%; transform: translateY(-50%);
+      z-index: 95; pointer-events: none;
+    }
+    .prompt-timeline .timeline-inner {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      max-height: min(70vh, 560px); overflow-y: auto; padding: 6px 4px;
+      scrollbar-width: none; pointer-events: auto;
+    }
+    .prompt-timeline .timeline-inner::-webkit-scrollbar { display: none; }
+    .prompt-timeline .line-item {
+      position: relative; width: 20px; height: 12px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; pointer-events: auto;
+    }
+    .prompt-timeline .line-item::before {
+      content: ''; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--fc3); transition: transform .15s, background .15s, box-shadow .15s;
+    }
+    .prompt-timeline .line-item:hover::before,
+    .prompt-timeline .line-item.active::before {
+      background: var(--ac); transform: scale(1.35);
+      box-shadow: 0 0 10px rgba(88,166,255,.55);
+    }
+    /* 提示框独立浮层，避免被时间线的滚动容器裁掉 */
+    .prompt-tip {
+      position: fixed; z-index: 500;
+      width: max-content; min-width: 160px;
+      max-width: min(60vw, 560px); max-height: min(60vh, 480px); overflow-y: auto;
+      background: var(--bk3); border: 1px solid var(--bd); border-radius: 10px;
+      padding: 10px 12px; color: var(--fc); font-size: 13px; line-height: 1.55;
+      white-space: pre-wrap; word-break: break-word;
+      box-shadow: 0 10px 28px rgba(0,0,0,.45);
+    }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
     .reasoning { margin-bottom: 8px; }
     .reasoning summary {
@@ -551,6 +586,13 @@
         padding: 8px 12px; border-radius: 18px; -webkit-overflow-scrolling: touch;
       }
       .input-bar button { min-width: 58px; min-height: 40px; padding: 0 10px; font-size: 13px; border-radius: 17px; }
+      .prompt-timeline { right: 8px; }
+      .prompt-timeline .timeline-inner { gap: 4px; max-height: 60vh; padding: 4px 2px; }
+      .prompt-timeline .line-item { width: 18px; height: 10px; }
+      .prompt-timeline .line-item::before { width: 7px; height: 7px; }
+      .prompt-tip {
+        font-size: 12px; padding: 8px 10px; max-width: 82vw; max-height: 55vh; min-width: 0;
+      }
       .session-panel { width: min(320px, 86vw); }
       .session-list, .reasoning-body { -webkit-overflow-scrolling: touch; }
       .install-overlay .cmd, .install-overlay .log { max-width: 92%; width: 100%; }
@@ -699,7 +741,7 @@
     <div class="msg-loading" v-if="switching"><span class="spin"></span> Loading session...</div>
     <template v-else>
     <div class="welcome" v-if="!messages.length"><b>OpenCode AI Chat</b><br>Streaming via SSE<br>Click title to view sessions</div>
-    <div v-for="(m, mi) in messages" :key="mi" :class="['msg', m.role]">
+    <div v-for="(m, mi) in messages" :key="mi" :class="['msg', m.role]" :data-msg-index="mi">
       <template v-if="m.role === 'user'"><div class="user-text">{{ m.content }}</div></template>
       <template v-else>
         <div v-if="m.waiting" class="ref info">waiting for response…</div>
@@ -718,7 +760,19 @@
       </template>
     </div>
     </template>
+    <div class="prompt-timeline" v-if="timelineLines.length">
+      <div class="timeline-inner">
+        <div v-for="line in timelineLines" :key="line.msgIndex" class="line-item"
+             :class="{active: activePromptIndex === line.msgIndex}"
+             @mouseenter="showPromptTip(line, $event)"
+             @mouseleave="hidePromptTip"
+             @click="jumpToPrompt(line.msgIndex)"></div>
+      </div>
+    </div>
   </div>
+
+  <div ref="promptTipEl" v-if="promptTip.show" class="prompt-tip" :style="promptTipStyle"
+       @mouseenter="keepPromptTip" @mouseleave="hidePromptTip">{{ promptTip.text }}</div>
 
   <div class="todo-panel" v-if="todos.length">
     <div class="todo-head">TODO</div>
@@ -882,7 +936,8 @@
       return {
         busy: false, sessionId: '', sessions: [], models: [], currentModel: '',
         isCompact: typeof window !== 'undefined' && window.innerWidth <= 640,
-        deleting: {}, messages: [], inputText: '', todos: [], runId: '',
+        deleting: {}, messages: [], inputText: '', todos: [], runId: '', timelineLines: [],
+        activePromptIndex: -1, promptTip: { show: false, text: '', x: 0, y: 0 },
         commands: [], cmdOpen: false, cmdIdx: -1,
         histList: [], histIdx: -1, histDraft: '',
         sessionPanelOpen: false, dropdown: '', modelLoading: false,
@@ -944,6 +999,13 @@
       },
       ctxStyle() {
         return { width: Math.min(100, this.ctxPct) + '%' }
+      },
+      promptTipStyle() {
+        return {
+          right: Math.max(0, this.promptTip.x) + 'px',
+          top: this.promptTip.y + 'px',
+          transform: 'translateY(-50%)'
+        }
       }
     },
     methods: {
@@ -2000,6 +2062,72 @@
           if (data.used) self.applyCtx({ type: 'ctx', used: data.used, limit: data.limit || 0 })
         }).catch(() => {})
       },
+      updateTimeline() {
+        const self = this
+        this.$nextTick(() => {
+          const container = self.$refs.messagesEl
+          if (!container) { self.timelineLines = []; self.activePromptIndex = -1; return }
+          const lines = []
+          container.querySelectorAll('.msg.user').forEach((el) => {
+            const idx = parseInt(el.getAttribute('data-msg-index') || '-1', 10)
+            const msg = self.messages[idx]
+            if (idx < 0 || !msg || msg.role !== 'user') return
+            lines.push({ msgIndex: idx, prompt: String(msg.content || '') })
+          })
+          const prevCount = self.timelineLines.length
+          self.timelineLines = lines
+          if (!lines.length) {
+            self.activePromptIndex = -1
+          } else if (lines.length > prevCount || !lines.some((l) => l.msgIndex === self.activePromptIndex)) {
+            self.activePromptIndex = lines[lines.length - 1].msgIndex
+          }
+        })
+      },
+      jumpToPrompt(msgIndex) {
+        this.activePromptIndex = msgIndex
+        const container = this.$refs.messagesEl
+        if (!container) return
+        const el = container.querySelector('.msg[data-msg-index="' + msgIndex + '"]')
+        if (!el) return
+        const top = el.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop
+        container.scrollTop = Math.max(0, top - container.clientHeight / 2 + el.offsetHeight / 2)
+      },
+      showPromptTip(line, e) {
+        if (this._tipHideTimer) { clearTimeout(this._tipHideTimer); this._tipHideTimer = null }
+        const r = e.currentTarget && e.currentTarget.getBoundingClientRect
+          ? e.currentTarget.getBoundingClientRect()
+          : { left: window.innerWidth - 40, top: window.innerHeight / 2, height: 12 }
+        this.promptTip.text = String(line.prompt || '')
+        this.promptTip.x = Math.max(8, window.innerWidth - r.left + 8)
+        this.promptTip.y = r.top + r.height / 2
+        this.promptTip.show = true
+        const self = this
+        this.$nextTick(() => {
+          const tip = self.$refs.promptTipEl
+          if (!tip) return
+          const tr = tip.getBoundingClientRect()
+          let right = window.innerWidth - r.left + 8
+          if (window.innerWidth - right - tr.width < 8) right = window.innerWidth - tr.width - 8
+          if (right < 8) right = 8
+          const half = tr.height / 2
+          self.promptTip.x = right
+          self.promptTip.y = Math.max(half + 8, Math.min(window.innerHeight - half - 8, r.top + r.height / 2))
+        })
+      },
+      keepPromptTip() {
+        if (this._tipHideTimer) { clearTimeout(this._tipHideTimer); this._tipHideTimer = null }
+      },
+      hidePromptTip() {
+        const self = this
+        if (self._tipHideTimer) clearTimeout(self._tipHideTimer)
+        self._tipHideTimer = setTimeout(() => { self.promptTip.show = false; self._tipHideTimer = null }, 120)
+      },
+    },
+    watch: {
+      messages: {
+        handler() { this.updateTimeline() },
+        deep: true
+      }
     },
     mounted() {
       const self = this
@@ -2010,7 +2138,7 @@
         self.isCompact = window.innerWidth <= 640
         self.autosize()
       }
-      this.$nextTick(() => { self.autosize() })
+      this.$nextTick(() => { self.autosize(); self.updateTimeline() })
       window.addEventListener('resize', onResize)
       if (window.ResizeObserver && this.$refs.cmdWrap) {
         self._dockObserver = new ResizeObserver(() => { self.syncDockHeight() })
@@ -2044,6 +2172,9 @@
       mainEs.onerror = () => {}
 
       this.startInstall()
+    },
+    beforeUnmount() {
+      if (this._tipHideTimer) clearTimeout(this._tipHideTimer)
     }
   })
 
