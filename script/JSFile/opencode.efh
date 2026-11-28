@@ -62,10 +62,6 @@
         tl.href = icon180
         document.head.appendChild(tl)
       }
-      // 主屏独立应用里再降一档不透明度，让玻璃效果更明显
-      if (window.navigator && window.navigator.standalone) {
-        document.documentElement.classList.add('ios-standalone')
-      }
     } catch (e) {}
   })();
   </script>
@@ -686,10 +682,6 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-    }
-    /* iOS 主屏独立应用的状态栏玻璃层保持全透明，只靠模糊区隔 */
-    .ios-standalone .status-glass {
-      background: transparent;
     }
   </style>
 </head>
