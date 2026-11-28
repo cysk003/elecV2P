@@ -66,8 +66,46 @@
   })();
   </script>
   <title>OpenCode.efh By elecV2</title>
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" referrerpolicy="no-referrer"></script>
-  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js" referrerpolicy="no-referrer"></script>
+  <script>
+  // 首屏不依赖任何 JS：Vue/marked 用 defer 并行下载，DOMContentLoaded 后再启动应用。
+  // CDN 失败时给出明确提示，避免一直停在空白页。
+  window.ocBoot = (function () {
+    var timer = setTimeout(function () {
+      if (!window.Vue || !window.marked) {
+        fail('无法加载 Vue/marked（CDN 不可达），请检查网络后刷新')
+      }
+    }, 8000)
+    function fail(msg) {
+      clearTimeout(timer)
+      var box = document.getElementById('boot-splash')
+      if (box) {
+        box.querySelector('.title').textContent = 'OpenCode 启动失败'
+        var sub = box.querySelector('.sub')
+        if (sub) sub.textContent = msg
+        var spin = box.querySelector('.spin')
+        if (spin) spin.style.display = 'none'
+      }
+    }
+    return {
+      hide: function () {
+        clearTimeout(timer)
+        var box = document.getElementById('boot-splash')
+        if (box) box.style.display = 'none'
+      },
+      fail: fail
+    }
+  })()
+  window.ocCdnFail = function (name, el, fallback) {
+    if (el.dataset.fallback) {
+      window.ocBoot.fail('无法加载 ' + name + '，请检查网络后刷新')
+      return
+    }
+    el.dataset.fallback = '1'
+    el.src = fallback
+  }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" referrerpolicy="no-referrer" defer onerror="ocCdnFail('marked', this, 'https://unpkg.com/marked/marked.min.js')"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js" referrerpolicy="no-referrer" defer onerror="ocCdnFail('Vue', this, 'https://unpkg.com/vue@3/dist/vue.global.prod.js')"></script>
   <style>
     :root {
       --bk: #0d1117; --bk2: #161b22; --bk3: #1c2128;
@@ -349,6 +387,8 @@
       bottom: calc(8px + env(safe-area-inset-bottom, 0px));
       max-width: 760px; margin: 0 auto;
     }
+    /* 首屏加载模型/会话、或切换历史会话时，输入框不可交互 */
+    .cmd-wrap.locked { pointer-events: none; opacity: .55; }
     .input-bar {
       display: flex; align-items: flex-end; gap: 8px; padding: 8px;
       border-radius: 22px;
@@ -400,6 +440,19 @@
     .cmd-item.active, .cmd-item:hover { background: var(--bk3); }
     .cmd-item .name { color: var(--ac); font-weight: bold; font-family: monospace; flex-shrink: 0; }
     .cmd-item .desc { color: var(--fc2); font-size: 12px; word-break: break-all; }
+    /* 纯静态首屏：Vue/CDN 还没到位时也能看到状态，不会白屏 */
+    .boot-splash {
+      position: fixed; inset: 0; z-index: 10000;
+      background: var(--bk); display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 14px; padding: 24px; text-align: center;
+    }
+    .boot-splash .title { font-size: 17px; color: var(--ac); }
+    .boot-splash .sub { font-size: 12px; color: var(--fc2); max-width: 90%; word-break: break-word; }
+    .boot-splash .spin {
+      width: 28px; height: 28px; border: 3px solid var(--bd);
+      border-top-color: var(--ac); border-radius: 50%;
+      animation: installSpin .8s linear infinite;
+    }
     .install-overlay {
       position: fixed; inset: 0; z-index: 9999;
       background: var(--bk); display: flex; align-items: center; justify-content: center;
@@ -687,6 +740,12 @@
 </head>
 <body>
 
+<div id="boot-splash" class="boot-splash">
+  <div class="spin"></div>
+  <div class="title">OpenCode</div>
+  <div class="sub">Loading UI…</div>
+</div>
+
 <div id="app">
   <div class="status-glass" aria-hidden="true"></div>
   <div class="install-overlay" v-if="installOverlay">
@@ -760,9 +819,10 @@
 
   <div class="header">
     <h1 @click="sessionPanelOpen=true" title="Open sessions">OpenCode</h1>
-    <span class="dot" :class="{run: busy}"></span>
-    <span class="load" v-if="loading">&#8226; &#8226; &#8226;</span>
-    <span class="ver">{{ ocVersion }}</span>
+    <span class="dot" :class="{run: busy || checking}"></span>
+    <span class="load" v-if="checking || loading">&#8226; &#8226; &#8226;</span>
+    <span class="ver" v-if="checking">checking…</span>
+    <span class="ver" v-else>{{ ocVersion }}</span>
     <span class="dropdown-trigger" @click.stop="toggleDropdown('session')" title="Click to select session">
       <b>{{ sessionLabel }}</b> <span class="arr">&#9660;</span>
       <div class="dropdown" :class="{show: dropdown==='session'}" @click.stop>
@@ -807,7 +867,11 @@
   <div class="messages" ref="messagesEl">
     <div class="msg-loading" v-if="switching"><span class="spin"></span> Loading session...</div>
     <template v-else>
-    <div class="welcome" v-if="!messages.length"><b>OpenCode AI Chat</b><br>Streaming via SSE<br>Click title to view sessions</div>
+    <div class="welcome" v-if="!messages.length">
+      <b>OpenCode AI Chat</b><br>
+      <template v-if="checking">Checking opencode…</template>
+      <template v-else>Streaming via SSE<br>Click title to view sessions</template>
+    </div>
     <div v-for="(m, mi) in messages" :key="mi" :class="['msg', m.role]" :data-msg-index="mi">
       <template v-if="m.role === 'user'"><div class="user-text">{{ m.content }}</div></template>
       <template v-else>
@@ -881,22 +945,23 @@
     </div>
   </div>
 
-  <div class="cmd-wrap" ref="cmdWrap">
-    <div class="cmd-dropdown" v-if="cmdOpen && cmdFiltered.length">
+  <div class="cmd-wrap" ref="cmdWrap" :class="{ locked: inputLocked }">
+    <div class="cmd-dropdown" v-if="cmdOpen && cmdFiltered.length && !inputLocked">
       <div class="cmd-item" v-for="(c, ci) in cmdFiltered" :key="c.name" :class="{active: ci === cmdIdx}" @mousedown.prevent="pickCmd(c)">
         <span class="name">/{{ c.name }}</span>
         <span class="desc">{{ c.description }}</span>
       </div>
     </div>
     <div class="input-bar">
-      <textarea ref="inputEl" rows="1" :placeholder="placeholderText" v-model="inputText" @input="onInput" @keydown="onKey"></textarea>
-      <button v-if="busy" class="stop" @click="stop()" title="Stop">Stop</button>
-      <button @click="send()" :disabled="busy" title="Send (Enter)">Send</button>
+      <textarea ref="inputEl" rows="1" :placeholder="inputLocked ? 'Loading…' : placeholderText" :disabled="inputLocked" v-model="inputText" @input="onInput" @keydown="onKey"></textarea>
+      <button v-if="busy && !inputLocked" class="stop" @click="stop()" title="Stop">Stop</button>
+      <button @click="send()" :disabled="busy || inputLocked" title="Send (Enter)">Send</button>
     </div>
   </div>
 </div>
 
 <script>
+document.addEventListener('DOMContentLoaded', function () {
   let _inited = false
   const installId = Date.now() + '-' + Math.random().toString(36).slice(2, 8)
   let notifyTimer = null
@@ -1005,13 +1070,20 @@
         isCompact: typeof window !== 'undefined' && window.innerWidth <= 640,
         deleting: {}, messages: [], inputText: '', todos: [], runId: '', timelineLines: [],
         activePromptIndex: -1, promptTip: { show: false, text: '', x: 0, y: 0 },
-        commands: [], cmdOpen: false, cmdIdx: -1,
+        // 斜杠命令只用于补全提示，固定这几个即可，不必启动后从后台拉 /api/command
+        commands: [
+          { name: 'compact', description: 'compact the current conversation (via summarize)' },
+          { name: 'new', description: 'start a new session' },
+          { name: 'undo', description: 'undo last message' },
+          { name: 'redo', description: 'redo last undone message' }
+        ],
+        cmdOpen: false, cmdIdx: -1,
         histList: [], histIdx: -1, histDraft: '',
         sessionPanelOpen: false, dropdown: '', modelLoading: false,
         runMode: 'serve', modeOverlay: false, modeBusy: false,
-        notifyMsg: '', notifyShow: false, loading: false,
+        notifyMsg: '', notifyShow: false, loading: false, bootLoading: false,
         notifyType: 'ok',
-        ocVersion: '', installOverlay: true, installErr: '', installProgress: 'This may take a minute', installLog: [], installCmd: '', installBusy: false,
+        ocVersion: '', checking: true, installOverlay: false, installErr: '', installProgress: 'This may take a minute', installLog: [], installCmd: '', installBusy: false,
         ctxUsed: 0, ctxLimit: 0, ctxPct: 0, ctxModel: '',
         question: null, qSel: [], qCustom: [], qSubmitting: false, qEl: null,
         permission: null, permissionSubmitting: false,
@@ -1055,6 +1127,10 @@
           return !q || c.name.toLowerCase().indexOf(q) === 0 || c.description.toLowerCase().indexOf(q) >= 0
         })
         return out.slice(0, 8)
+      },
+      inputLocked() {
+        // 版本检查、首屏拉模型/会话、或切换历史会话期间锁住输入，避免发到未完成初始化的会话
+        return this.checking || this.bootLoading || this.switching
       },
       placeholderText() {
         // 窄屏用短提示，避免 placeholder 折行撑高输入框
@@ -1207,10 +1283,13 @@
         const modelsP = o.skipModels
           ? Promise.resolve({ models: this.models })
           : this.fetchFend('models', {}, 15000).catch((e) => { self.showNotify('models: ' + e.message, false); return { models: [] } })
-        const req = modelsP.then((m) => {
+        // 模型列表走 CLI，会话列表走本地服务，二者互不依赖，并行拉取缩短首屏等待
+        const sessionsP = this.fetchFend('opencode_sessions', {}, 8000)
+          .catch((e) => { self.showNotify('opencode sessions: ' + e.message, false); return { sessions: [] } })
+        const req = Promise.all([modelsP, sessionsP]).then((r) => {
+          const m = r[0]
+          const oc = r[1]
           self.models = (m && m.models) || []
-          return self.fetchFend('opencode_sessions', {}, 8000).catch((e) => { self.showNotify('opencode sessions: ' + e.message, false); return { sessions: [] } })
-        }).then((oc) => {
           if (oc && oc.sessions) self.sessions = oc.sessions
           self._sessionsAt = Date.now()
         }).finally(() => {
@@ -1331,12 +1410,6 @@
         this.autosize()
         const el = this.$refs.inputEl
         if (el) el.focus()
-      },
-      loadCommands() {
-        const self = this
-        this.fetchFend('commands', {}, 8000).then((data) => {
-          if (data && data.ok && Array.isArray(data.commands)) self.commands = data.commands
-        }).catch(() => {})
       },
       loadHistory() {
         try {
@@ -1464,7 +1537,7 @@
         })
       },
       async send() {
-        if (this.busy) return
+        if (this.busy || this.inputLocked) return
         const self = this
         let prompt = this.inputText.trim()
         if (!prompt) return
@@ -1922,7 +1995,8 @@
       startInstall() {
         if (this.installBusy) return
         const self = this
-        this.installBusy = true
+        // 这里先做版本检查，不是安装；主界面直接可用，只在顶栏显示 checking 状态。
+        this.checking = true
         this.installErr = ''
         this.installLog = []
         this.installCmd = ''
@@ -1931,24 +2005,64 @@
         // 后端消息带 install: true 标记，由 mainEs.onmessage 路由到 onInstallMsg
         this.fetchFend('ensure_opencode', {}, 120000).then((data) => {
           if (data && data.ok && !data.installing) {
+            clearTimeout(self._installTimer)
+            self.checking = false
             self.installBusy = false
             if (data.version) self.ocVersion = String(data.version).replace(/^opencode\s*/i, '')
             self.initApp()
           } else if (data && !data.ok && data.error) {
-            self.installBusy = false
-            self.installErr = data.error
+            self.installFailed(data.error)
           } else if (data && data.ok && data.installing) {
-            self.$nextTick(() => {
-              const el = self.$refs.installLog
-              if (el) el.scrollTop = el.scrollHeight
-            })
+            // 后端已开始 npm install；SSE 事件到达才弹安装层，别把检查误报成安装。
+            // 兜底：3s 内没收到事件（SSE 未注册）也显示安装层。
+            clearTimeout(self._installTimer)
+            self._installTimer = setTimeout(() => { self.beginInstall() }, 3000)
           }
         }).catch((e) => {
+          clearTimeout(self._installTimer)
+          self.checking = false
           self.installBusy = false
+          self.showNotify('opencode check: ' + e.message, false)
+          self.initApp()
         })
+      },
+      beginInstall() {
+        if (this.installOverlay) return
+        clearTimeout(this._installTimer)
+        this.checking = false
+        this.installBusy = true
+        this.installOverlay = true
+      },
+      installFailed(msg) {
+        clearTimeout(this._installTimer)
+        this.checking = false
+        this.installBusy = false
+        this.installErr = msg
+        this.installOverlay = true
       },
       onInstallMsg(d) {
         const self = this
+        if (d.type === 'done') {
+          clearTimeout(self._installTimer)
+          self.checking = false
+          self.installBusy = false
+          self.installOverlay = false
+          if (d.version) self.ocVersion = String(d.version).replace(/^opencode\s*/i, '')
+          self.initApp()
+          return
+        }
+        if (d.type === 'error') {
+          if (self.installOverlay || self.installBusy) {
+            self.installFailed(d.content)
+          } else {
+            self.showNotify(d.content, false)
+          }
+          return
+        }
+        // 只有真正的安装事件（cmd / progress / full_log）才切到全屏安装层
+        if (!self.installBusy && (d.type === 'cmd' || d.type === 'progress' || d.type === 'full_log')) {
+          self.beginInstall()
+        }
         if (!self.installBusy) return
         if (d.type === 'cmd') {
           self.installCmd = d.content
@@ -1969,20 +2083,11 @@
             const el = self.$refs.installLog
             if (el) el.scrollTop = el.scrollHeight
           })
-          return
-        }
-        if (d.type === 'done') {
-          self.installBusy = false
-          if (d.version) self.ocVersion = String(d.version).replace(/^opencode\s*/i, '')
-          self.initApp()
-        }
-        if (d.type === 'error') {
-          self.installBusy = false
-          self.installErr = d.content
         }
       },
       retryInstall() {
         const self = this
+        self.installOverlay = false
         self.startInstall()
       },
       openLogin() {
@@ -2075,26 +2180,30 @@
         _inited = true
         this.installOverlay = false
         this.loading = true
+        this.bootLoading = true
         const self = this
         this.loadMode()
-        this.loadCommands()
         this.loadHistory()
+        const unlock = () => { self.loading = false; self.bootLoading = false }
         this.loadSessions().then(() => {
-          self.loading = false
+          unlock()
           const savedModel = localStorage.getItem('opencode_last_model')
           if (savedModel) self.currentModel = savedModel.replace(/\r/g, '')
           const savedSession = localStorage.getItem('opencode_last_session')
           if (savedSession && savedSession !== self.sessionId && savedSession !== '') {
             for (let i = 0; i < self.sessions.length; i++) {
-              if (self.sessions[i].id === savedSession) { self.selectSession(savedSession); break }
+              // 会话列表刚拉过，历史消息会顺带回传用量，别再重复请求列表和 session_ctx
+              if (self.sessions[i].id === savedSession) { self.selectSession(savedSession, { skipList: true, skipCtx: true }); break }
             }
           }
-          self.refreshCtx()
-          self.maybeAskLogin()
-        })
+          self.refreshCtx({ skipSync: !!self.sessionId })
+          // 登录探测会触发 service start + provider/integration 请求，放到空闲后再做
+          setTimeout(() => { self.maybeAskLogin() }, 1500)
+        }).catch(unlock)
       },
-      refreshCtx() {
+      refreshCtx(opts) {
         const self = this
+        const o = opts || {}
         this.fetchFend('ctxinfo', { model: this.currentModel }, 10000).then((data) => {
           if (data && data.limit) {
             self.ctxLimit = data.limit
@@ -2105,7 +2214,7 @@
             const savedModel = localStorage.getItem('opencode_ctx_model')
             if (savedModel && !self.ctxModel) self.ctxModel = savedModel
           }
-          if (self.sessionId) self.syncCtx(self.sessionId)
+          if (self.sessionId && !o.skipSync) self.syncCtx(self.sessionId)
         }).catch(() => {})
       },
       applyCtx(d) {
@@ -2198,6 +2307,8 @@
     },
     mounted() {
       const self = this
+      // Vue 已接管页面，隐藏纯静态首屏（CDN 失败时会由 ocBoot.fail 留在原地）
+      if (window.ocBoot) window.ocBoot.hide()
       document.addEventListener('click', () => { self.dropdown = '' })
 
       // 输入坞是浮层，实时同步它的高度给内容区预留空间
@@ -2249,6 +2360,7 @@
   })
 
   app.mount('#app')
+})
 </script>
 
 <script favend>
@@ -3062,7 +3174,7 @@ const runCliMode = async (data, runId, perf) => {
   let watchdog = null
 
   let vr = { ok: false }
-  try { vr = await resolveOcVersion(2) } catch(e) {}
+  try { vr = await cachedOcVersion(false, 2) } catch(e) {}
   this.ocVersion = vr.ok ? vr.version : ''
 
   let aliveTimer = null
@@ -3291,9 +3403,8 @@ const runCliMode = async (data, runId, perf) => {
 }
 
 $fend('mode', async () => {
-  let up = false
-  try { up = await serverReady() } catch(e) {}
-  return { mode: getRunMode(), serverUp: up }
+  // 首屏只要 mode；原先这里还会跑一次 `opencode service status` + HTTP 探测，前端并不读 serverUp
+  return { mode: getRunMode(), serverUp: false }
 })
 
 $fend('set_mode', async (data) => {
@@ -3878,25 +3989,6 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
   })()
 })
 
-$fend('commands', async (data) => {
-  const out = [
-    { name: 'compact', description: 'compact the current conversation (via summarize)' },
-    { name: 'new', description: 'start a new session' },
-    { name: 'undo', description: 'undo last message' },
-    { name: 'redo', description: 'redo last undone message' }
-  ]
-  try {
-    let list = await apiGet('/command')
-    if (list && list.data) list = list.data
-    if (Array.isArray(list)) {
-      for (let i = list.length - 1; i >= 0; i--) {
-        out.unshift({ name: list[i].name || '', description: list[i].description || '' })
-      }
-    }
-  } catch(e) {}
-  return { ok: true, commands: out }
-})
-
 $fend('stop', async (data) => {
   if (!data) return { ok: false }
   const runId = data.runId
@@ -3946,9 +4038,23 @@ const resolveOcVersion = (tries) => {
   })
 }
 
+// 版本探测结果做短缓存：打开页面时只跑一次 CLI，避免每次刷新都 spawn `opencode --version`
+// 成功缓存 10 分钟，失败只缓存 30 秒（装好后能很快恢复）
+let _ocVer = null
+let _ocVerAt = 0
+const cachedOcVersion = async (force, tries) => {
+  const now = Date.now()
+  const ttl = (_ocVer && _ocVer.ok) ? 10 * 60 * 1000 : 30 * 1000
+  if (!force && _ocVer && now - _ocVerAt < ttl) return _ocVer
+  const r = await resolveOcVersion(tries || 2)
+  _ocVer = r
+  _ocVerAt = Date.now()
+  return r
+}
+
 // 安装进度统一走 opencode-main 通道（消息带 install: true 标记），不再另开随机 SSE 通道
 $fend('ensure_opencode', async (data) => {
-  const r = await resolveOcVersion(2)
+  const r = await cachedOcVersion(false, 2)
   if (r.ok && isOcV2(r.version)) {
     const version = r.version
     console.log('[ensure_opencode] version:', version)
@@ -3995,7 +4101,7 @@ $fend('ensure_opencode', async (data) => {
     proc.on('close', async (code, signal) => {
       try {
         if (code === 0) {
-          const vr = await resolveOcVersion(3)
+          const vr = await cachedOcVersion(true, 3)
           const version = vr.ok ? vr.version : 'unknown'
           console.log('[npm install] done, version:', version)
           if (!vr.ok) console.log('[npm install] version check failed:', vr.error && vr.error.message)
@@ -4206,10 +4312,22 @@ const LOGIN_FALLBACK_PROVIDERS = [
 ]
 
 $fend('login_check', async () => {
+  // 探测登录状态会触发 service start + provider/integration 两个请求，短缓存避免重复
+  const ck = 'opencode_login_cache'
+  const ctKey = 'opencode_login_time'
+  const save = (result) => {
+    try { $cache.set(ck, JSON.stringify(result)); $cache.set(ctKey, String(Date.now())) } catch(e) {}
+    return result
+  }
+  try {
+    const cached = JSON.parse($cache.get(ck) || 'null')
+    const at = Number($cache.get(ctKey) || 0)
+    if (cached && Date.now() - at < 60000) return cached
+  } catch(e) {}
   let up = false
   try { up = await ensureServer() } catch(e) {}
   if (!up) {
-    return { ok: true, possible: true, serverDown: true, connected: [], providers: LOGIN_FALLBACK_PROVIDERS.slice() }
+    return save({ ok: true, possible: true, serverDown: true, connected: [], providers: LOGIN_FALLBACK_PROVIDERS.slice() })
   }
   // v2: GET /api/provider 返回 { data: [...] }（integration 列表）；无独立的 connected 字段
   const list = []
@@ -4232,7 +4350,7 @@ $fend('login_check', async () => {
   for (const f of LOGIN_FALLBACK_PROVIDERS) {
     if (!list.some((x) => x.id === f.id)) list.push(f)
   }
-  return { ok: true, possible: true, serverDown: false, connected: connected, providers: list }
+  return save({ ok: true, possible: true, serverDown: false, connected: connected, providers: list })
 })
 
 $fend('login_apikey', async (data) => {
@@ -4243,6 +4361,7 @@ $fend('login_apikey', async (data) => {
   // v2: 无 PUT /api/auth HTTP 端点，改走 CLI `opencode auth login <provider> --method key --answer key=<key>`
   try {
     await execAsync(OC_BIN + ' auth login ' + provider + ' --method key --answer key=' + key.replace(/["'\\]/g, ''), 30000)
+    try { $cache.set('opencode_login_time', '0') } catch(e) {}
     console.log('[login_apikey] provider', provider, 'saved')
     return { ok: true, provider: provider }
   } catch(e) {
