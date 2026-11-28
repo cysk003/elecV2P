@@ -568,10 +568,12 @@
     @media (max-width: 640px) {
       :root {
         --head-gap: 8px;
-        --dock-space: calc(var(--dock-h) + 14px);
+        /* fixed 底栏锚在可视视口，但 body 高度补了整段 env；预留要把这段差值补回来 */
+        --dock-space: calc(var(--dock-h) + 12px + env(safe-area-inset-bottom, 0px));
       }
       body {
-        height: 100vh; height: 100dvh;
+        /* standalone 的 100dvh 可能没算 Home Indicator 区，补上 env 让页面真正铺到物理底部 */
+        height: 100vh; height: calc(100dvh + env(safe-area-inset-bottom, 0px));
         -webkit-tap-highlight-color: transparent;
       }
       .status-glass {
@@ -627,12 +629,20 @@
       .p-actions button { min-width: 30%; padding: 8px 6px; }
       #app { padding-bottom: var(--dock-space); }
       .cmd-wrap {
-        left: calc(8px + env(safe-area-inset-left, 0px));
-        right: calc(8px + env(safe-area-inset-right, 0px));
-        bottom: 4px;
+        left: 0; right: 0; bottom: 0; max-width: none; margin: 0;
+        padding: 6px 8px calc(env(safe-area-inset-bottom, 0px));
+        border-radius: 24px 24px 0 0;
+        background: rgba(28,33,40,.10);
+        box-shadow: 0 -12px 32px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.18);
+        backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
+        -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
       }
       .cmd-dropdown { left: 0; right: 0; bottom: calc(100% + 6px); max-height: 40vh; -webkit-overflow-scrolling: touch; }
-      .input-bar { gap: 6px; padding: 6px; border-radius: 24px; }
+      .input-bar {
+        gap: 6px; padding: 6px; border-radius: 20px;
+        background: transparent; box-shadow: none;
+        backdrop-filter: none; -webkit-backdrop-filter: none;
+      }
       .input-bar textarea {
         font-size: 16px; min-height: 40px; max-height: 120px;
         padding: 8px 12px; border-radius: 18px; -webkit-overflow-scrolling: touch;
