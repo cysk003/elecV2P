@@ -242,14 +242,14 @@
     }
     .dropdown .d-item:last-child { border-bottom: none; }
     .dropdown .d-item:hover { background: var(--bk3); background: color-mix(in srgb, var(--bk3) 55%, transparent); }
-    .dropdown .d-item.active, .dropdown .d-item.nav { background: var(--bk3); background: color-mix(in srgb, var(--bk3) 55%, transparent); border-left: 3px solid var(--ac); }
+    .dropdown .d-item.active, .dropdown .d-item.nav { background: var(--bk3); background: color-mix(in srgb, var(--bk3) 55%, transparent); box-shadow: inset 3px 0 0 var(--ac); }
     .dropdown .d-item .d-title { font-size: 13px; color: var(--fc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dropdown .d-item .d-sub { font-size: 10px; color: var(--fc3); }
     .dropdown .d-empty { padding: 20px; text-align: center; color: var(--fc3); font-size: 12px; }
     .dropdown .d-more { padding: 8px 12px; text-align: center; font-size: 12px; color: var(--ac); cursor: pointer; border-top: 1px solid var(--bd); }
     .dropdown .d-more:hover { background: var(--bk3); background: color-mix(in srgb, var(--bk3) 55%, transparent); }
     .dropdown .d-foot { position: relative; padding: 7px 12px; text-align: center; font-size: 11px; color: var(--fc3); border-top: 1px solid var(--bd); background: transparent; }
-    .dropdown .d-list { overflow-y: auto; flex: 1; min-height: 0; }
+    .dropdown .d-list { overflow-y: auto; flex: 1; min-height: 0; scrollbar-gutter: stable; }
     .model-star {
       margin-left: 8px;
       margin-top: 2px;
