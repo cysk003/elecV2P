@@ -1227,7 +1227,7 @@
 
 <script>
   let _inited = false
-  const installId = Date.now() + '-' + Math.random().toString(36).slice(2, 8)
+  const PI_MAIN_CH = 'pi-main'
   let notifyTimer = null
   const blockCache = new Map()
   const BLOCK_CACHE_MAX = 400
@@ -1378,7 +1378,7 @@
         histList: [], histIdx: -1, histDraft: '',
         sessionPanelOpen: false, sessionNavIdx: 0, dropdown: '',
         notifyMsg: '', notifyShow: false, notifyType: 'error', loading: false, modelLoading: false,
-        piVersion: '', installOverlay: true, installErr: '', installProgress: 'This may take a minute', installLog: [], installCmd: '', installEs: null, installBusy: false,
+        piVersion: '', installOverlay: true, installErr: '', installProgress: 'This may take a minute', installLog: [], installCmd: '', installBusy: false,
         ctxUsed: 0, ctxLimit: 0, ctxPct: 0, ctxModel: '',
         compacting: false, compactElapsed: 0, compactTimer: null,
         question: null, qSel: [], qCustom: [], qSubmitting: false, qEl: null,
@@ -1390,7 +1390,7 @@
         currentProvider: '', provSeq: 0,
         omniCurrent: false, omniStatus: 'checking…', omniRunning: false,
         elecV2PTheme: null, currentTheme: null, themeSelectorOpen: false, themeNavIdx: 0,
-        omniOverlay: false, omniErr: '', omniProgress: 'Starting OmniRoute...', omniLog: [], omniCmd: '', omniBusy: false, omniEs: null, omniPendingModel: '',
+        omniOverlay: false, omniErr: '', omniProgress: 'Starting OmniRoute...', omniLog: [], omniCmd: '', omniBusy: false, omniPendingModel: '',
         customOpen: false, customBusy: false, customEditing: false, customFetchBusy: false,
         customForm: { name: '', baseUrl: '', apiKey: '', api: 'openai-completions', models: '' },
         modelFilter: '', modelNavIdx: 0,
@@ -2618,73 +2618,65 @@
         this.omniLog = []
         this.omniCmd = ''
         this.omniProgress = 'Checking OmniRoute...'
-        if (this.omniEs) { try { this.omniEs.close() } catch(e) {} }
-        const omniId = Date.now() + '-' + Math.random().toString(36).slice(2, 8)
-        const es = new EventSource('/sse/elecV2P/' + omniId)
-        this.omniEs = es
-        es.onmessage = (e) => {
-          try {
-            const d = JSON.parse(e.data)
-            if (d.type === 'cmd') {
-              self.omniCmd = d.content
-              return
-            }
-            if (d.type === 'progress') {
-              self.omniLog.push(String(d.content).replace(/\s+/g, ' ').trim())
-              if (self.omniLog.length > 200) self.omniLog.shift()
-              self.$nextTick(() => {
-                const el = self.$refs.omniLog
-                if (el) el.scrollTop = el.scrollHeight
-              })
-              return
-            }
-            if (d.type === 'full_log') {
-              self.omniLog = String(d.content).split('\n').filter(Boolean)
-              self.$nextTick(() => {
-                const el = self.$refs.omniLog
-                if (el) el.scrollTop = el.scrollHeight
-              })
-              return
-            }
-            if (d.type === 'done') {
-              es.close()
-              self.omniEs = null
-              self.omniBusy = false
-              self.omniOverlay = false
-              self.fetchFend('provider_save', { name: 'omniroute', apiKey: '' }, 10000).then((data) => {
-                if (data && data.ok) {
-                  self.showNotify('OmniRoute enabled', 'success')
-                  self.omniCurrent = true
-                  self.currentProvider = 'omniroute'
-                  self.providerOverlay = false
-                  const pickModel = self.omniPendingModel || (data && data.model) || ''
-                  self.omniPendingModel = ''
-                  self.loadModels().then(() => {
-                    if (pickModel) self.switchDefaultModel(pickModel)
-                    else self.selectModel('')
-                  })
-                } else {
-                  self.showNotify('Failed to save config: ' + ((data && data.error) || 'unknown'), 'error')
-                }
-              }).catch((err) => {
-                self.showNotify('Failed: ' + err.message, 'error')
-              })
-              return
-            }
-            if (d.type === 'error') {
-              es.close()
-              self.omniEs = null
-              self.omniBusy = false
-              self.omniErr = d.content
-              return
-            }
-          } catch(e) {}
+        // 复用 pi-main 这条 SSE，不再为 OmniRoute 单独开随机 channel
+        const onOmniMsg = (d) => {
+          if (!self.omniBusy) return
+          if (d.type === 'cmd') {
+            self.omniCmd = d.content
+            return
+          }
+          if (d.type === 'progress') {
+            self.omniLog.push(String(d.content).replace(/\s+/g, ' ').trim())
+            if (self.omniLog.length > 200) self.omniLog.shift()
+            self.$nextTick(() => {
+              const el = self.$refs.omniLog
+              if (el) el.scrollTop = el.scrollHeight
+            })
+            return
+          }
+          if (d.type === 'full_log') {
+            self.omniLog = String(d.content).split('\n').filter(Boolean)
+            self.$nextTick(() => {
+              const el = self.$refs.omniLog
+              if (el) el.scrollTop = el.scrollHeight
+            })
+            return
+          }
+          if (d.type === 'done' && d.status) {
+            delete self.sseHandlers[PI_MAIN_CH]
+            self.omniBusy = false
+            self.omniOverlay = false
+            self.fetchFend('provider_save', { name: 'omniroute', apiKey: '' }, 10000).then((data) => {
+              if (data && data.ok) {
+                self.showNotify('OmniRoute enabled', 'success')
+                self.omniCurrent = true
+                self.currentProvider = 'omniroute'
+                self.providerOverlay = false
+                const pickModel = self.omniPendingModel || (data && data.model) || ''
+                self.omniPendingModel = ''
+                self.loadModels().then(() => {
+                  if (pickModel) self.switchDefaultModel(pickModel)
+                  else self.selectModel('')
+                })
+              } else {
+                self.showNotify('Failed to save config: ' + ((data && data.error) || 'unknown'), 'error')
+              }
+            }).catch((err) => {
+              self.showNotify('Failed: ' + err.message, 'error')
+            })
+            return
+          }
+          if (d.type === 'error') {
+            delete self.sseHandlers[PI_MAIN_CH]
+            self.omniBusy = false
+            self.omniErr = d.content
+            return
+          }
         }
-        es.onerror = () => {}
-        this.fetchFend('ensure_omniroute', { installId: omniId }, 180000).then((data) => {
+        self.sseHandlers[PI_MAIN_CH] = onOmniMsg
+        this.fetchFend('ensure_omniroute', { installId: PI_MAIN_CH }, 180000).then((data) => {
           if (data && data.ok && data.running) {
-            es.close()
-            self.omniEs = null
+            delete self.sseHandlers[PI_MAIN_CH]
             self.omniBusy = false
             self.omniOverlay = false
             self.fetchFend('provider_save', { name: 'omniroute', apiKey: '' }, 10000).then((sav) => {
@@ -2706,12 +2698,12 @@
               self.showNotify('Failed: ' + err.message, 'error')
             })
           } else if (data && !data.ok && data.error) {
-            es.close()
-            self.omniEs = null
+            delete self.sseHandlers[PI_MAIN_CH]
             self.omniBusy = false
             self.omniErr = data.error
           }
         }).catch((e) => {
+          delete self.sseHandlers[PI_MAIN_CH]
           self.omniBusy = false
           self.omniErr = e.message
         })
@@ -3717,58 +3709,50 @@
         this.installLog = []
         this.installCmd = ''
         this.installProgress = 'This may take a minute'
-        if (this.installEs) { try { this.installEs.close() } catch(e) {} }
-        const instId = Date.now() + '-' + Math.random().toString(36).slice(2, 8)
-        const installEs = new EventSource('/sse/elecV2P/' + instId)
-        this.installEs = installEs
-        installEs.onmessage = (e) => {
-          try {
-            const d = JSON.parse(e.data)
-            if (d.type === 'cmd') {
-              self.installCmd = d.content
-              return
-            }
-            if (d.type === 'full_log') {
-              self.installLog = String(d.content).split('\n').filter(Boolean)
-              self.$nextTick(() => {
-                const el = self.$refs.installLog
-                if (el) el.scrollTop = el.scrollHeight
-              })
-              return
-            }
-            if (d.type === 'progress') {
-              self.installLog.push(String(d.content).replace(/\s+/g, ' ').trim())
-              if (self.installLog.length > 200) self.installLog.shift()
-              self.$nextTick(() => {
-                const el = self.$refs.installLog
-                if (el) el.scrollTop = el.scrollHeight
-              })
-            }
-            if (d.type === 'done') {
-              installEs.close()
-              self.installEs = null
-              self.installBusy = false
-              if (d.version) self.piVersion = d.version
-              self.initApp()
-            }
-            if (d.type === 'error') {
-              installEs.close()
-              self.installEs = null
-              self.installBusy = false
-              self.installErr = d.content
-            }
-          } catch(e) {}
+        // 复用 pi-main 这条 SSE，不再为安装进度单独开随机 channel
+        const onInstallMsg = (d) => {
+          if (!self.installBusy) return
+          if (d.type === 'cmd') {
+            self.installCmd = d.content
+            return
+          }
+          if (d.type === 'full_log') {
+            self.installLog = String(d.content).split('\n').filter(Boolean)
+            self.$nextTick(() => {
+              const el = self.$refs.installLog
+              if (el) el.scrollTop = el.scrollHeight
+            })
+            return
+          }
+          if (d.type === 'progress') {
+            self.installLog.push(String(d.content).replace(/\s+/g, ' ').trim())
+            if (self.installLog.length > 200) self.installLog.shift()
+            self.$nextTick(() => {
+              const el = self.$refs.installLog
+              if (el) el.scrollTop = el.scrollHeight
+            })
+          }
+          if (d.type === 'done' && d.version !== undefined) {
+            delete self.sseHandlers[PI_MAIN_CH]
+            self.installBusy = false
+            if (d.version) self.piVersion = d.version
+            self.initApp()
+          }
+          if (d.type === 'error') {
+            delete self.sseHandlers[PI_MAIN_CH]
+            self.installBusy = false
+            self.installErr = d.content
+          }
         }
-        this.fetchFend('ensure_pi', { installId: instId }, 180000).then((data) => {
+        self.sseHandlers[PI_MAIN_CH] = onInstallMsg
+        this.fetchFend('ensure_pi', { installId: PI_MAIN_CH }, 180000).then((data) => {
           if (data && data.ok && !data.installing) {
-            installEs.close()
-            self.installEs = null
+            delete self.sseHandlers[PI_MAIN_CH]
             self.installBusy = false
             if (data.version) self.piVersion = data.version
             self.initApp()
           } else if (data && !data.ok && data.error) {
-            installEs.close()
-            self.installEs = null
+            delete self.sseHandlers[PI_MAIN_CH]
             self.installBusy = false
             self.installErr = data.error
           } else if (data && data.ok && data.installing) {
@@ -3777,7 +3761,8 @@
               if (el) el.scrollTop = el.scrollHeight
             })
           }
-        }).catch((e) => {
+        }).catch(() => {
+          delete self.sseHandlers[PI_MAIN_CH]
           self.installBusy = false
         })
       },
@@ -3806,7 +3791,7 @@
         })
       },
       omniToProviders() {
-        if (this.omniEs) { try { this.omniEs.close() } catch(e) {} this.omniEs = null }
+        delete this.sseHandlers[PI_MAIN_CH]
         this.omniOverlay = false
         this.omniErr = ''
         this.omniBusy = false
@@ -3978,14 +3963,16 @@
       mainEs.onmessage = (e) => {
         try {
           const d = JSON.parse(e.data)
-          if (d.runId && self.sseHandlers[d.runId]) {
-            self.sseHandlers[d.runId](d)
-            return
-          }
           if (d.type === 'init') {
             self.mainReady = true
             return
           }
+          if (d.runId) {
+            if (self.sseHandlers[d.runId]) self.sseHandlers[d.runId](d)
+            return
+          }
+          // 安装/OmniRoute 进度事件不带 runId，统一交给 pi-main 上注册的操作 handler
+          if (self.sseHandlers[PI_MAIN_CH]) self.sseHandlers[PI_MAIN_CH](d)
         } catch(e) {}
       }
       mainEs.onerror = () => {}
@@ -5249,18 +5236,10 @@ $fend('start', (data) => {
     if (streamEnded) return
     send('ref', { content: '⏳ waiting for model…', cls: 'info retrying', uid: 'wait-' + (++waitSeq) })
   }
-  // 重试状态行：所有重试提示共用 uid 'retry'，多次重试原地更新同一行，不再堆叠多条；
-  // 模型恢复输出后原地改成 '✓ retry ok' 收尾
-  let retryRefShown = false
+  // 重试状态行：每次重试都作为新 ref 追加到当前消息，避免固定 uid 原地覆盖导致后面的重试看不到；
+  // 是否恢复由后续正文/switch 状态体现，不再额外输出 "retry ok"
   const showRetryRef = (line, cls) => {
-    retryRefShown = true
-    send('ref', { content: line, cls: cls || 'info retrying', uid: 'retry' })
-  }
-  const clearRetryRef = (okLine) => {
-    if (!retryRefShown) return
-    retryRefShown = false
-    if (okLine) send('ref', { content: okLine, cls: 'info', uid: 'retry' })
-    else send('ref', { content: '', cls: '', uid: 'retry', remove: true })
+    send('ref', { content: line, cls: cls || 'info retrying' })
   }
   let watchdog = null
   let aliveTimer = null
@@ -5318,7 +5297,6 @@ $fend('start', (data) => {
   }
   const finish = (payload) => {
     if (streamEnded) return
-    clearRetryRef()
     if (switchLeft < MAX_SWITCH && !(payload && payload.timeout)) {
       // 整个 run 成功完成才重置自动切换次数；期间的真实失败会累积计数，避免中途闪断即清零
       switchLeft = MAX_SWITCH
@@ -5340,7 +5318,6 @@ $fend('start', (data) => {
   }
   const fail = (msg) => {
     if (streamEnded) return
-    clearRetryRef()
     streamEnded = true
     if (watchdog) clearTimeout(watchdog)
     if (aliveTimer) clearInterval(aliveTimer)
@@ -5384,7 +5361,6 @@ $fend('start', (data) => {
       const ame = ev.assistantMessageEvent || {}
       const at = ame.type
       const ci = ame.contentIndex || 0
-      if (at === 'text_delta' || at === 'thinking_start' || at === 'thinking_delta' || at === 'toolcall_start') clearRetryRef('✓ retry ok')
       if (at === 'text_delta') {
         reasonEnd()
         if (ame.delta) send('text', { content: ame.delta })
@@ -5448,7 +5424,6 @@ $fend('start', (data) => {
       if (!msg.errorMessage) {
         lastErrAt = 0   // fresh successful response — later compaction is context-driven, not error recovery
         lastErrText = ''
-        clearRetryRef('✓ retry ok')   // 重试成功：状态行原地收尾
       } else {
         handleModelError(String(msg.errorMessage))
       }
@@ -5570,11 +5545,7 @@ $fend('start', (data) => {
       showRetryRef('↻ retrying…' + (autoRetryCount > 1 ? ' (#' + autoRetryCount + ')' : ''))
       return
     }
-    if (t === 'auto_retry_end') {
-      // success=true：重试已连上，立即收尾重试行，不等正文；success=false 不动，让错误链接管
-      if (ev.success) clearRetryRef('✓ retry ok')
-      return
-    }
+    if (t === 'auto_retry_end') return
     if (t === 'agent_end' || t === 'agent_settled') {
       endRun(0, 'event')
       return
@@ -5623,7 +5594,6 @@ $fend('start', (data) => {
       sendRef('⚠ auto-switch budget exhausted (' + (MAX_SWITCH - switchLeft) + '/' + MAX_SWITCH + ' used) — all fallbacks failed, run stopped, model not switched', 'info')
       return false
     }
-    clearRetryRef()   // 切换模型后由 switch 状态行接管，撤掉残留的重试行
     const gone = model || modelStr || defModel || ''
     triedModels.add(gone)
     const conf = loadCandidateModels()    // currently available (excludes bad)
@@ -5762,7 +5732,6 @@ $fend('start', (data) => {
       // stopped externally: ensure front-end clears running/retrying animation
       if (isStopped()) {
         try { $ws.sse(APP_CH, JSON.stringify({ type: 'stop', runId })) } catch(e) {}
-        clearRetryRef()
       }
       return
     }
