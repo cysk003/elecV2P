@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0d1117">
+  <meta name="theme-color" content="rgba(13,17,23,0.08)">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="OpenCode">
@@ -45,7 +45,7 @@
         name: 'OpenCode', short_name: 'OpenCode', id: start,
         description: 'OpenCode AI chat', lang: 'zh-CN',
         start_url: start, scope: scope, display: 'standalone', orientation: 'any',
-        theme_color: '#0d1117', background_color: '#0d1117',
+        theme_color: 'rgba(13,17,23,0.08)', background_color: 'rgba(13,17,23,0.08)',
         prefer_related_applications: false,
         icons: [
           { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
@@ -62,6 +62,10 @@
         tl.href = icon180
         document.head.appendChild(tl)
       }
+      // 主屏独立应用里再降一档不透明度，让玻璃效果更明显
+      if (window.navigator && window.navigator.standalone) {
+        document.documentElement.classList.add('ios-standalone')
+      }
     } catch (e) {}
   })();
   </script>
@@ -74,22 +78,43 @@
       --fc: #e6edf3; --fc2: #7d8590; --fc3: #484f58;
       --ac: #58a6ff; --ok: #3fb950; --del: #f85149;
       --bd: #30363d; --code-bk: #0d1117;
-      --dock-h: 64px;
+      --head-h: 56px; --head-gap: 12px; --dock-h: 64px;
+      --dock-space: calc(var(--dock-h) + 14px + env(safe-area-inset-bottom, 0px));
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font: 14px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: var(--bk); color: var(--fc); height: 100vh;
       display: flex; flex-direction: column; overflow: hidden;
+      overscroll-behavior: none;
     }
-    /* 底部输入浮层脱离文档流，这里预留它的高度，避免遮住消息和面板 */
+    /* 顶栏和输入坞都浮在内容之上，内容区自己用 padding 让首尾不被遮住 */
     #app {
       flex: 1; display: flex; flex-direction: column; min-height: 0;
-      padding-bottom: calc(var(--dock-h) + 20px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: var(--dock-space);
+    }
+    /* iPhone 状态栏区域保留玻璃层，顶栏则做成和底部输入坞同款的悬浮玻璃条 */
+    .status-glass {
+      position: fixed; left: 0; right: 0; top: 0; z-index: 91;
+      height: 0; height: env(safe-area-inset-top, 0px);
+      background: transparent;
+      backdrop-filter: blur(2px) saturate(120%);
+      -webkit-backdrop-filter: blur(2px) saturate(120%);
+      pointer-events: none;
     }
     .header {
-      display: flex; align-items: center; gap: 10px; padding: 10px 16px; position: relative;
-      background: var(--bk2); border-bottom: 1px solid var(--bd); flex-shrink: 0;
+      position: fixed; z-index: 90;
+      left: calc(12px + env(safe-area-inset-left, 0px));
+      right: calc(12px + env(safe-area-inset-right, 0px));
+      top: calc(var(--head-gap) + env(safe-area-inset-top, 0px));
+      display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 14px;
+      border-radius: 22px;
+      background: rgba(28,33,40,.10);
+      box-shadow: 0 18px 44px rgba(0,0,0,.45),
+                  inset 0 1px 0 rgba(255,255,255,.22),
+                  inset 0 -1px 0 rgba(0,0,0,.28);
+      backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
+      -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
     }
     .header h1 { font-size: 16px; color: var(--ac); white-space: nowrap; cursor: pointer; }
     .header h1:hover { opacity: .8; }
@@ -98,12 +123,12 @@
     .dot.run { background: var(--ac); animation: pulse 1s infinite; }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
     .header button {
-      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--bd);
+      height: 28px; padding: 0 10px; border: none; border-radius: 12px;
       background: var(--bk3); color: var(--fc2); font-size: 12px; cursor: pointer;
     }
-    .header button:hover { color: var(--fc); border-color: var(--fc3); }
-    .header .mode-btn { color: var(--ac); border-color: var(--ac); }
-    .header .mode-btn.run { color: var(--warn, #e0a53c); border-color: var(--warn, #e0a53c); }
+    .header button:hover { color: var(--fc); }
+    .header .mode-btn { color: var(--ac); }
+    .header .mode-btn.run { color: var(--warn, #e0a53c); }
     .header .dropdown-trigger { font-size: 12px; color: var(--fc2); cursor: pointer; position: relative; white-space: nowrap; }
     .header .dropdown-trigger b { color: var(--ok); }
     .header .dropdown-trigger:hover b { text-decoration: underline; }
@@ -112,8 +137,8 @@
     .header .ver { font-size: 10px; color: var(--fc3); margin-left: 4px; white-space: nowrap; }
     .ctx {
       display: inline-flex; align-items: center; gap: 6px;
-      margin-right: 12px; font-size: 11px; color: var(--fc2); white-space: nowrap;
-      cursor: default; border: 1px solid var(--bd); border-radius: 8px; padding: 2px 8px;
+      height: 28px; margin-right: 12px; font-size: 11px; color: var(--fc2); white-space: nowrap;
+      cursor: default; border: none; border-radius: 12px; padding: 0 8px;
       background: var(--bk3);
     }
     .ctx-bar { width: 56px; height: 5px; border-radius: 3px; background: var(--bd); overflow: hidden; }
@@ -152,7 +177,13 @@
     .dropdown .model-refresh { font-size: 12px; color: var(--ac); cursor: pointer; }
     .dropdown .model-refresh:hover { text-decoration: underline; }
     .dropdown .model-refresh.busy { color: var(--fc3); cursor: default; text-decoration: none; }
-    .messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    .messages {
+      flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0;
+      padding: 16px;
+      padding-top: calc(var(--head-h) + var(--head-gap) + env(safe-area-inset-top, 0px) + 10px);
+      padding-bottom: var(--dock-space);
+      margin-bottom: calc(0px - var(--dock-space));
+    }
     .welcome { color: var(--fc2); text-align: center; margin: auto; font-size: 15px; line-height: 2; }
     .welcome b { color: var(--ac); }
     .msg-loading {
@@ -164,10 +195,10 @@
       border-top-color: var(--ac); border-radius: 50%;
       animation: installSpin .8s linear infinite;
     }
-    .msg { max-width: 85%; padding: 10px 14px; border-radius: 10px; line-height: 1.7; word-break: break-word; font-size: 14px; }
-    .msg.user { align-self: flex-end; background: var(--ac); color: #000; border-bottom-right-radius: 2px; }
+    .msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; line-height: 1.7; word-break: break-word; font-size: 14px; }
+    .msg.user { align-self: flex-end; background: var(--ac); color: #000; }
     .msg.user .user-text { white-space: pre-wrap; word-break: break-word; }
-    .msg.assistant { align-self: flex-start; background: var(--bk2); border: 1px solid var(--bd); border-bottom-left-radius: 2px; }
+    .msg.assistant { align-self: flex-start; background: var(--bk2); border: none; }
     .msg.error { align-self: flex-start; background: #2d1215; border: 1px solid #5b2a2e; color: var(--del); }
     .msg .meta { font-size: 11px; color: var(--fc3); margin-top: 8px; border-top: 1px solid var(--bd); padding-top: 6px; }
     .msg.user .meta { color: rgba(0,0,0,.4); }
@@ -319,16 +350,18 @@
       position: fixed; z-index: 90;
       left: calc(12px + env(safe-area-inset-left, 0px));
       right: calc(12px + env(safe-area-inset-right, 0px));
-      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(8px + env(safe-area-inset-bottom, 0px));
       max-width: 760px; margin: 0 auto;
     }
     .input-bar {
       display: flex; align-items: flex-end; gap: 8px; padding: 8px;
-      border-radius: 22px; border: 1px solid rgba(255,255,255,.12);
-      background: rgba(28,33,40,.82);
-      box-shadow: 0 14px 38px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border-radius: 22px;
+      background: rgba(28,33,40,.10);
+      box-shadow: 0 18px 44px rgba(0,0,0,.45),
+                  inset 0 1px 0 rgba(255,255,255,.22),
+                  inset 0 -1px 0 rgba(0,0,0,.28);
+      backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
+      -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.08);
     }
     .input-bar textarea {
       flex: 1; padding: 10px 14px; border-radius: 16px;
@@ -357,7 +390,7 @@
     .input-bar button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
     .cmd-dropdown {
       position: absolute; left: 0; right: 0; bottom: calc(100% + 8px);
-      background: rgba(28,33,40,.94); border: 1px solid rgba(255,255,255,.14); border-radius: 18px;
+      background: rgba(28,33,40,.86); border: 1px solid rgba(255,255,255,.14); border-radius: 18px;
       box-shadow: 0 16px 40px rgba(0,0,0,.5); max-height: 220px; overflow-y: auto; z-index: 50;
       backdrop-filter: blur(22px) saturate(180%);
       -webkit-backdrop-filter: blur(22px) saturate(180%);
@@ -533,10 +566,22 @@
 
     /* 移动端：压缩头部、增大触控区、避免 iOS 输入框自动缩放 */
     @media (max-width: 640px) {
-      body { height: 100vh; height: 100dvh; -webkit-tap-highlight-color: transparent; }
+      :root {
+        --head-gap: 8px;
+        --dock-space: calc(var(--dock-h) + 14px);
+      }
+      body {
+        height: 100vh; height: 100dvh;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .status-glass {
+        background: transparent;
+      }
       .header {
+        left: calc(8px + env(safe-area-inset-left, 0px));
+        right: calc(8px + env(safe-area-inset-right, 0px));
         flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px;
-        padding-top: calc(8px + env(safe-area-inset-top, 0px));
+        border-radius: 24px;
       }
       .header h1 { font-size: 14px; }
       .header .ver { display: none; }
@@ -549,16 +594,23 @@
         vertical-align: bottom;
       }
       .header .dropdown-trigger + .dropdown-trigger { margin-left: 0; }
-      .header button { min-height: 30px; padding: 4px 9px; font-size: 12px; }
-      .ctx { order: 10; margin-right: 0; padding: 2px 6px; font-size: 10px; gap: 4px; }
+      .header button { height: 30px; padding: 0 9px; font-size: 12px; }
+      .ctx { order: 10; margin-right: 0; height: 30px; padding: 0 6px; font-size: 10px; gap: 4px; }
       .ctx-num { color: var(--fc); font-weight: 600; }
       .ctx-bar { width: 44px; }
       .dropdown, #modelDropdown {
-        position: fixed; top: 96px; left: 8px; right: 8px;
+        position: fixed;
+        top: calc(var(--head-h) + var(--head-gap) + env(safe-area-inset-top, 0px) + 6px);
+        left: 8px; right: 8px;
         min-width: 0; max-width: none; max-height: 55vh;
         -webkit-overflow-scrolling: touch;
       }
-      .messages { padding: 10px; gap: 8px; -webkit-overflow-scrolling: touch; }
+      .messages {
+        padding: 10px;
+        padding-top: calc(var(--head-h) + var(--head-gap) + env(safe-area-inset-top, 0px) + 8px);
+        padding-bottom: var(--dock-space);
+        gap: 8px; -webkit-overflow-scrolling: touch;
+      }
       .welcome { font-size: 14px; }
       .msg { max-width: 96%; padding: 8px 10px; font-size: 13px; }
       .msg .ref { font-size: 11px; }
@@ -568,16 +620,16 @@
       .todo-panel { padding: 6px 10px; max-height: 110px; -webkit-overflow-scrolling: touch; }
       .question-panel, .permission-panel {
         padding: 8px 10px; max-height: 50%;
-        padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: 8px;
       }
       .q-actions, .p-actions { flex-wrap: wrap; }
       .q-actions button, .p-actions button { min-height: 36px; font-size: 12px; }
       .p-actions button { min-width: 30%; padding: 8px 6px; }
-      #app { padding-bottom: calc(var(--dock-h) + 14px + env(safe-area-inset-bottom, 0px)); }
+      #app { padding-bottom: var(--dock-space); }
       .cmd-wrap {
         left: calc(8px + env(safe-area-inset-left, 0px));
         right: calc(8px + env(safe-area-inset-right, 0px));
-        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        bottom: 4px;
       }
       .cmd-dropdown { left: 0; right: 0; bottom: calc(100% + 6px); max-height: 40vh; -webkit-overflow-scrolling: touch; }
       .input-bar { gap: 6px; padding: 6px; border-radius: 24px; }
@@ -593,11 +645,19 @@
       .prompt-tip {
         font-size: 12px; padding: 8px 10px; max-width: 82vw; max-height: 55vh; min-width: 0;
       }
-      .session-panel { width: min(320px, 86vw); }
+      .session-panel {
+        width: min(320px, 86vw);
+        padding-top: env(safe-area-inset-top, 0px);
+        background: var(--bk);
+      }
       .session-list, .reasoning-body { -webkit-overflow-scrolling: touch; }
       .install-overlay .cmd, .install-overlay .log { max-width: 92%; width: 100%; }
       .install-overlay .log { max-height: 35vh; }
-      .login-overlay, .mode-overlay { padding: 16px; }
+      .install-overlay, .login-overlay, .mode-overlay {
+        padding: 16px;
+        padding-top: calc(16px + env(safe-area-inset-top, 0px));
+        padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      }
       .login-select, .login-input, .mode-overlay .mode-item {
         width: 100%; max-width: 92%;
       }
@@ -617,11 +677,16 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
+    /* iOS 主屏独立应用的状态栏玻璃层保持全透明，只靠模糊区隔 */
+    .ios-standalone .status-glass {
+      background: transparent;
+    }
   </style>
 </head>
 <body>
 
 <div id="app">
+  <div class="status-glass" aria-hidden="true"></div>
   <div class="install-overlay" v-if="installOverlay">
     <div class="spin" v-if="!installErr"></div>
     <div class="title">{{ installErr ? 'Install opencode failed' : 'Installing opencode...' }}</div>
@@ -2133,12 +2198,13 @@
       const self = this
       document.addEventListener('click', () => { self.dropdown = '' })
 
-      // 浮动输入坞高度随输入框变化，实时同步给布局预留空间
+      // 输入坞是浮层，实时同步它的高度给内容区预留空间
       const onResize = () => {
         self.isCompact = window.innerWidth <= 640
         self.autosize()
       }
       this.$nextTick(() => { self.autosize(); self.updateTimeline() })
+      self._dockResize = onResize
       window.addEventListener('resize', onResize)
       if (window.ResizeObserver && this.$refs.cmdWrap) {
         self._dockObserver = new ResizeObserver(() => { self.syncDockHeight() })
@@ -2175,6 +2241,8 @@
     },
     beforeUnmount() {
       if (this._tipHideTimer) clearTimeout(this._tipHideTimer)
+      if (this._dockObserver) this._dockObserver.disconnect()
+      if (this._dockResize) window.removeEventListener('resize', this._dockResize)
     }
   })
 
