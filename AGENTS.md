@@ -8,7 +8,7 @@ elecV2P — Node.js MITM proxy / task scheduler / script runner with a Vue 3 web
 |---------|-------------|
 | `node index.js` | Main entry. Default port 80; override with `PORT=8000`. |
 | `yarn start` | pm2 start (`yarn`, not npm). `yarn.lock` tracked. |
-| `npm run build` | Vite build → `web/dist`. **Rebuild + commit after any frontend edit** (`web/dist` is served directly by backend). |
+| `npm run build` | Vite build → `web/dist`. **Rebuild after any frontend edit** (`web/dist` is served directly by backend). |
 | `npm run webdev` | Vite dev server (`web/src`). |
 | `npm run dev` | nodemon on `index.js`. |
 

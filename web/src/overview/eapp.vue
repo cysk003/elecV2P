@@ -161,7 +161,7 @@ export default {
           id: 'eapp_efh_' + app.hash,
           title: app.name,
           width: 900,
-          height: 600,
+          height: 800,
           resizable: true,
           draggable: true,
           style: {
