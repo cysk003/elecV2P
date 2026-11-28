@@ -563,6 +563,8 @@
       bottom: calc(8px + env(safe-area-inset-bottom, 0px));
       max-width: 760px; margin: 0 auto;
     }
+    /* 首屏加载 models/sessions、或切换历史会话时，输入框不可交互 */
+    .cmd-wrap.locked { pointer-events: none; opacity: .55; }
     .input-bar {
       display: flex; align-items: flex-end; gap: 8px; padding: 8px;
       border-radius: 22px; border: none;
@@ -1072,7 +1074,7 @@
   <div class="header">
     <h1 @click="sessionPanelOpen=true" title="Open sessions">Pi</h1>
     <span class="dot" :class="{run: busy}"></span>
-    <span class="load" v-if="loading">&#8226; &#8226; &#8226;</span>
+    <span class="load" v-if="loading || modelLoading">&#8226; &#8226; &#8226;</span>
     <span class="ver">{{ piVersion }}</span>
     <button class="provider-btn" @click="showProviderPicker" :title="'Switch model provider · current: ' + (currentProvider || 'none')">
       <span class="pc-dot" :class="{none: !currentProvider}"></span>{{ currentProvider || 'provider' }}
@@ -1201,8 +1203,8 @@
     </div>
   </div>
 
-  <div class="cmd-wrap" ref="cmdWrap">
-    <div class="cmd-dropdown" v-if="cmdOpen && cmdFiltered.length">
+  <div class="cmd-wrap" ref="cmdWrap" :class="{ locked: inputLocked }">
+    <div class="cmd-dropdown" v-if="cmdOpen && cmdFiltered.length && !inputLocked">
       <div class="cmd-item" v-for="(c, ci) in cmdFiltered" :key="c.name" :class="{active: ci === cmdIdx}" @mousedown.prevent="pickCmd(c)">
         <span class="name">/{{ c.name }}</span>
         <span class="desc">{{ c.description }}</span>
@@ -1210,15 +1212,15 @@
     </div>
     <div class="input-bar">
       <div class="input-wrap">
-        <textarea ref="inputEl" rows="1" :placeholder="placeholderText" v-model="inputText" @input="onInput" @keydown="onKey"></textarea>
-        <button class="mic-btn" :class="{ rec: recording }" @click="toggleRec()"
+        <textarea ref="inputEl" rows="1" :placeholder="inputLocked ? 'Loading…' : placeholderText" :disabled="inputLocked" v-model="inputText" @input="onInput" @keydown="onKey"></textarea>
+        <button class="mic-btn" :class="{ rec: recording }" @click="toggleRec()" :disabled="inputLocked"
                 :title="recording ? '停止语音输入' : '语音输入'">
           <svg v-if="!recording" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><line x1="12" y1="17.5" x2="12" y2="21"/></svg>
           <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
         </button>
       </div>
-      <button v-if="busy" class="stop" @click="stop()" title="Stop">Stop</button>
-      <button @click="send()" :disabled="busy" title="Send (Enter)">Send</button>
+      <button v-if="busy && !inputLocked" class="stop" @click="stop()" title="Stop">Stop</button>
+      <button @click="send()" :disabled="busy || inputLocked" title="Send (Enter)">Send</button>
     </div>
   </div>
 </div>
@@ -1375,7 +1377,7 @@
         ], cmdOpen: false, cmdIdx: -1,
         histList: [], histIdx: -1, histDraft: '',
         sessionPanelOpen: false, sessionNavIdx: 0, dropdown: '',
-        notifyMsg: '', notifyShow: false, notifyType: 'error', loading: false,
+        notifyMsg: '', notifyShow: false, notifyType: 'error', loading: false, modelLoading: false,
         piVersion: '', installOverlay: true, installErr: '', installProgress: 'This may take a minute', installLog: [], installCmd: '', installEs: null, installBusy: false,
         ctxUsed: 0, ctxLimit: 0, ctxPct: 0, ctxModel: '',
         compacting: false, compactElapsed: 0, compactTimer: null,
@@ -1471,6 +1473,9 @@
       },
       ctxStyle() {
         return { width: Math.min(100, this.ctxPct) + '%' }
+      },
+      inputLocked() {
+        return this.loading || this.modelLoading || this.switching
       },
       promptTipStyle() {
         return {
@@ -1933,9 +1938,10 @@
       },
       loadModels() {
         const self = this
+        this.modelLoading = true
         return this.fetchFend('models', {}, 15000).then((data) => {
           if (data && data.models) self.models = data.models
-        }).catch((e) => { self.showNotify('models: ' + e.message, 'error') })
+        }).catch((e) => { self.showNotify('models: ' + e.message, 'error') }).finally(() => { self.modelLoading = false })
       },
       fetchFend(key, data, timeout) {
         return fetch('', {
@@ -2241,6 +2247,7 @@
       },
       // ===== 语音输入（STT，浏览器内置 webkitSpeechRecognition）=====
       toggleRec() {
+        if (this.inputLocked) return
         if (this.recording) return this.stopRec()
         const SR = window.SpeechRecognition || window.webkitSpeechRecognition
         if (!SR) return this.showNotify('当前浏览器不支持语音识别（试试 Chrome / Edge）', 'error')
@@ -3005,7 +3012,7 @@
         })
       },
       send() {
-        if (this.busy) return
+        if (this.busy || this.inputLocked) return
         if (this.recording) this.stopRec()
         this.stopSpeak()
         const self = this
