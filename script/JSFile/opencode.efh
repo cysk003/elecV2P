@@ -288,7 +288,7 @@
     .cursor { display: inline-block; width: 7px; height: 16px; background: var(--ac); animation: blink .7s infinite; vertical-align: text-bottom; margin-left: 2px; }
     /* 右侧 prompt 时间线：每个用户提问一个圆点，悬停显示完整 prompt */
     .prompt-timeline {
-      position: fixed; right: 18px; top: 50%; transform: translateY(-50%);
+      position: fixed; right: 2px; top: 50%; transform: translateY(-50%);
       z-index: 95; pointer-events: none;
     }
     .prompt-timeline .timeline-inner {
@@ -663,7 +663,7 @@
         gap: 8px; -webkit-overflow-scrolling: touch;
       }
       .welcome { font-size: 14px; }
-      .msg { max-width: 96%; padding: 8px 10px; font-size: 13px; }
+      .msg { max-width: 100%; padding: 8px 10px; font-size: 13px; }
       .msg .ref { font-size: 11px; }
       .msg .tool-out { font-size: 11px; max-height: 200px; padding: 6px 8px; }
       .msg.assistant pre { padding: 10px; }
@@ -697,7 +697,7 @@
         padding: 8px 12px; border-radius: 18px; -webkit-overflow-scrolling: touch;
       }
       .input-bar button { min-width: 58px; min-height: 40px; padding: 0 10px; font-size: 13px; border-radius: 17px; }
-      .prompt-timeline { right: 8px; }
+      .prompt-timeline { right: 2px; }
       .prompt-timeline .timeline-inner { gap: 4px; max-height: 60vh; padding: 4px 2px; }
       .prompt-timeline .line-item { width: 18px; height: 10px; }
       .prompt-timeline .line-item::before { width: 7px; height: 7px; }
