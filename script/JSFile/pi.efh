@@ -1918,19 +1918,22 @@
         })
       },
       // 只拉会话列表。models/workspace/favorites 已移出：低频变化的数据各自在专属场景拉取
-      loadSessions() {
+      // silent=true 时不切换 messages 区的 loading 占位，避免流式回复中被打断
+      loadSessions(silent) {
         const self = this
-        this.loading = true
+        if (!silent) this.loading = true
         return this.fetchFend('pi_sessions', {}, 8000).catch((e) => { self.showNotify('pi sessions: ' + e.message, 'error'); return {} }).then((oc) => {
           if (oc && oc.sessions) self.sessions = oc.sessions
-        }).finally(() => { self.loading = false })
+        }).finally(() => { if (!silent) self.loading = false })
       },
-      loadModels() {
+      loadModels(silent) {
         const self = this
-        this.modelLoading = true
+        if (!silent) this.modelLoading = true
         return this.fetchFend('models', {}, 15000).then((data) => {
           if (data && data.models) self.models = data.models
-        }).catch((e) => { self.showNotify('models: ' + e.message, 'error') }).finally(() => { self.modelLoading = false })
+        }).catch((e) => { self.showNotify('models: ' + e.message, 'error') }).finally(() => {
+          if (!silent) self.modelLoading = false
+        })
       },
       fetchFend(key, data, timeout) {
         return fetch('', {
@@ -2563,13 +2566,14 @@
             self.showNotify('Provider ' + name + (key ? ' saved' : ' selected'), 'success')
             self.currentProvider = name
             self.providerOverlay = false
-            self.loadModels().then(() => {
+            self.loadModels(true).then(() => {
               const defModel = data && data.model ? data.model : ''
               if (defModel) {
                 self.switchDefaultModel(defModel)
               } else {
                 self.selectModel('')
               }
+              return self.loadProviders()
             })
           } else {
             self.showNotify('Failed: ' + ((data && data.error) || 'unknown'), 'error')
@@ -2661,10 +2665,11 @@
             self.currentProvider = name
             self.customOpen = false
             self.providerOverlay = false
-            self.loadModels().then(() => {
+            self.loadModels(true).then(() => {
               const defModel = data.model ? data.model : ''
               if (defModel) self.switchDefaultModel(defModel)
               else self.selectModel('')
+              return self.loadProviders()
             })
           } else {
             self.showNotify('Failed: ' + ((data && data.error) || 'unknown'), 'error')
@@ -2999,6 +3004,7 @@
         const runId = Date.now() + '-' + Math.random().toString(36).slice(2, 8)
         this.runId = runId
         this.todos = []
+        let sessionChanged = false
         if (this.currentModel) this.ctxModel = this.currentModel
 
         let textBuf = ''
@@ -3181,10 +3187,15 @@
               } catch(e) {}
             }
             if (data.type === 'session') {
-              self.sessionId = data.id || ''
-              try {
-                if (self.sessionId) localStorage.setItem('aichat_pi_last_session', self.sessionId)
-              } catch(e) {}
+              const sid = data.id || ''
+              if (sid !== self.sessionId) {
+                sessionChanged = true
+                self.sessionId = sid
+                try {
+                  if (sid) localStorage.setItem('aichat_pi_last_session', sid)
+                } catch(e) {}
+                // 此时 session_info 可能还没落盘，等 done/error 再静默刷新列表
+              }
             }
             if (data.type === 'question') {
               self.question = data.data || null
@@ -3250,7 +3261,11 @@
               self.busy = false
               self.runId = ''
               self.todos = []
-              // 会话列表不在这里刷新：打开面板时才会拉取最新（openSessionPanel → loadSessions）
+              // 新会话的标题来自 session_info，done 时已落盘；静默刷新让顶部栏从 session id 变成 prompt
+              if (sessionChanged) {
+                sessionChanged = false
+                self.loadSessions(true).catch(() => {})
+              }
               self.scrollBottom()
               return
             }
@@ -3263,6 +3278,10 @@
               self.question = null
               self.qSel = []
               self.qCustom = []
+              if (sessionChanged) {
+                sessionChanged = false
+                self.loadSessions(true).catch(() => {})
+              }
               if (el.stopped) {
                 if (data.content && data.content !== 'client disconnected') {
                   el.meta = (el.meta ? el.meta + ' | ' : '') + '⚠ ' + data.content
@@ -3302,10 +3321,14 @@
             delete self.sseHandlers[runId]
             self.scrollBottom()
           } else if (data.sessionId) {
-            self.sessionId = data.sessionId
-            try {
-              if (self.sessionId) localStorage.setItem('aichat_pi_last_session', self.sessionId)
-            } catch(e) {}
+            const sid = data.sessionId
+            if (sid !== self.sessionId) {
+              sessionChanged = true
+              self.sessionId = sid
+              try {
+                if (sid) localStorage.setItem('aichat_pi_last_session', sid)
+              } catch(e) {}
+            }
           }
         }).catch((e) => {
           flushText()
@@ -4406,12 +4429,17 @@ $fend('provider_custom_save', (data) => {
     const prev = mj.providers[name] || {}
     const finalKey = apiKey || prev.apiKey || null
     if (!finalKey) return { ok: false, error: 'API key required for ' + name }
+    // Preserve preset metadata (contextWindow/maxTokens/reasoning) when saving via Edit provider
+    const preset = PROVIDER_PRESETS.find((p) => p.name === name)
+    const modelForId = (id) => {
+      const src = preset && (preset.models || []).find((m) => m && m.id === id)
+      return src ? Object.assign({}, src, { id: id }) : { id: id, name: id, contextWindow: 128000, maxTokens: 16384 }
+    }
     const modelIds = Array.isArray(data.models) ? data.models.map((m) => String(m).trim()).filter(Boolean) : []
-    const models = modelIds.map((id) => ({ id: id, name: id, contextWindow: 128000, maxTokens: 16384 }))
+    const models = modelIds.map(modelForId)
     if (!models.length && !(data.models || []).length) {
       // editing without touching the model field: keep previously saved models
-      const pm = (prev.models || []).map((m) => (m && m.id) ? m.id : '')
-      for (const mid of pm) { if (mid) models.push({ id: mid, name: mid, contextWindow: 128000, maxTokens: 16384 }) }
+      for (const m of prev.models || []) { if (m && m.id) models.push(Object.assign({}, m)) }
     }
     const finishSave = (list) => {
       if (!list.length) return { ok: false, error: 'no models available: type model ids or use fetch' }
@@ -4429,7 +4457,7 @@ $fend('provider_custom_save', (data) => {
     // no models provided: try auto-discovery from the endpoint, same as pi login flow
     return new Promise((resolve) => {
       fetchModelsForApi(api, baseUrl, finalKey, name).then((res) => {
-        resolve(finishSave(res.ids.map((id) => ({ id: id, name: id, contextWindow: 128000, maxTokens: 16384 }))))
+        resolve(finishSave(res.ids.map(modelForId)))
       }).catch((e) => {
         resolve({ ok: false, error: 'no models provided and auto-fetch failed: ' + (e.message || e) })
       })
