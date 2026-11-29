@@ -1879,6 +1879,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const self = this
         const runId = this.runId
         const sessionId = this.sessionId
+        // Stop 时立即收起所有待处理弹窗，避免残留选项继续挂着
+        this.permission = null
+        this.permissionSubmitting = false
+        this.question = null
+        this.qEl = null
+        this.qSel = []
+        this.qCustom = []
         const last = this.messages[this.messages.length - 1]
         if (last && last.role === 'assistant' && last.streaming) {
           last.streaming = false
@@ -4446,8 +4453,9 @@ $fend('permission_reply', async (data) => {
   try {
     // ocPost 会自动加 /api 前缀
     const path = '/session/' + encodeURIComponent(data.sessionID || '') + '/permission/' + encodeURIComponent(data.requestID) + '/reply'
-    const r = await ocPost(path, { reply: reply, message: data.message || '' })
-    if (r.status !== 200) return { ok: false, error: r.body.slice(0, 200) }
+    // v2 服务端要求 decision 字段（旧字段 reply 会报 Missing key at ["decision"]）
+    const r = await ocPost(path, { decision: reply, message: data.message || '' })
+    if (r.status < 200 || r.status >= 300) return { ok: false, error: r.body.slice(0, 200) }
     return { ok: true }
   } catch(e) {
     return { ok: false, error: e.message }
