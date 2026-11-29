@@ -746,7 +746,6 @@
     .provider-card .pc-eye:hover { background: rgba(63,185,80,.15); border-color: var(--ok); color: var(--ok); }
     .provider-card .pc-eye:disabled { opacity: .5; cursor: not-allowed; }
     .provider-card .pc-eye svg { width: 16px; height: 16px; }
-    .provider-card .pc-omni-status { font-size: 11px; color: var(--fc2); white-space: nowrap; }
     .confirm-overlay {
       position: fixed; inset: 0; z-index: 9999;
       background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center;
@@ -926,21 +925,6 @@
     <button v-if="installErr" @click="retryInstall" :disabled="installBusy">{{ installBusy ? 'Retrying...' : 'Retry' }}</button>
   </div>
 
-  <div class="install-overlay" v-if="omniOverlay">
-    <div class="spin" v-if="!omniErr"></div>
-    <div class="title">{{ omniErr ? 'OmniRoute failed' : 'Starting OmniRoute...' }}</div>
-    <div class="cmd" v-if="omniCmd">$ {{ omniCmd }}</div>
-    <div class="log" ref="omniLog">
-      <div v-for="(l, li) in omniLog" :key="li">{{ l }}</div>
-      <span v-if="!omniLog.length" style="color:var(--fc3)">{{ omniProgress }}</span>
-    </div>
-    <div class="err" v-if="omniErr">{{ omniErr }}</div>
-    <div v-if="omniErr" style="display:flex;gap:10px;">
-      <button @click="retryOmni" :disabled="omniBusy">{{ omniBusy ? 'Retrying...' : 'Retry' }}</button>
-      <button @click="omniToProviders" :disabled="omniBusy">Choose another provider</button>
-    </div>
-  </div>
-
   <!-- Confirm delete or hide provider dialog -->
   <div class="confirm-overlay" v-if="delHideConfirm.show" @click.self="delHideConfirm.show=false">
     <div class="confirm-panel">
@@ -948,17 +932,17 @@
       <div class="confirm-msg">Choose an action:</div>
       <div class="confirm-actions">
         <button class="confirm-btn hide" @click="execDelHide('hide')">✕ Hide</button>
-        <button v-if="delHideConfirm.provider.name !== 'omniroute'" class="confirm-btn delete" @click="execDelHide('delete')">🗑 Delete</button>
+        <button class="confirm-btn delete" @click="execDelHide('delete')">🗑 Delete</button>
         <button class="confirm-btn cancel" @click="delHideConfirm.show=false">Cancel</button>
       </div>
     </div>
   </div>
 
-  <div class="provider-overlay" v-if="!installOverlay && !omniOverlay && providerOverlay">
+  <div class="provider-overlay" v-if="!installOverlay && providerOverlay">
     <div class="provider-panel">
       <button class="pp-close" @click="providerOverlay=false" title="Close">×</button>
       <div class="pp-title">Choose model provider</div>
-      <div class="pp-sub">Enter an API key for the provider, or start use OmniRoute. Selection is saved for next time.</div>
+      <div class="pp-sub">Enter an API key for the provider. Selection is saved for next time.</div>
       <template v-for="p in sortedProviders" :key="p.name">
         <div class="provider-card" :class="{active: p.current, hidden: p.hidden}">
         <div class="pc-info" @click="editProvider(p)" title="Edit provider settings">
@@ -971,15 +955,6 @@
         <button v-else class="pc-eye" :disabled="providerBusy" @click="toggleProviderHidden(p.name)" title="Show provider"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       </template>
-      <div class="provider-card" :class="{active: omniCurrent, hidden: providerHidden['omniroute']}">
-        <div class="pc-info">
-          <div class="pc-name">OmniRoute</div>
-          <div class="pc-desc">{{ omniStatus }}</div>
-        </div>
-        <button class="pc-btn" :class="{used: omniCurrent}" :disabled="providerBusy || providerHidden['omniroute']" @click="useOmniRoute">{{ omniCurrent ? 'current' : 'enable' }}</button>
-        <button v-if="!providerHidden['omniroute']" class="pc-del" :disabled="providerBusy || omniCurrent" :title="omniCurrent ? 'Cannot disable the current provider' : 'Disable OmniRoute'" @click="confirmDeleteOrHide('omniroute')">×</button>
-        <button v-else class="pc-eye" :disabled="providerBusy" @click="toggleProviderHidden('omniroute')" title="Show OmniRoute"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-      </div>
       <button class="provider-add" @click="openCustomProvider" :disabled="providerBusy">＋ custom provider</button>
     </div>
   </div>
@@ -1404,9 +1379,7 @@
         delHideConfirm: { show: false, name: '', provider: null },
         scrollPending: false, autoStick: true,
         currentProvider: '', provSeq: 0,
-        omniCurrent: false, omniStatus: 'checking…', omniRunning: false,
         elecV2PTheme: null, currentTheme: null, themeSelectorOpen: false, themeNavIdx: 0,
-        omniOverlay: false, omniErr: '', omniProgress: 'Starting OmniRoute...', omniLog: [], omniCmd: '', omniBusy: false, omniPendingModel: '',
         customOpen: false, customBusy: false, customEditing: false, customFetchBusy: false,
         customForm: { name: '', baseUrl: '', apiKey: '', api: 'openai-completions', models: '' },
         modelFilter: '', modelNavIdx: 0,
@@ -1969,14 +1942,6 @@
       selectModel(m) {
         const model = (m || '').replace(/\r/g, '')
         const pidx = model.indexOf('/')
-        if (pidx > 0 && model.slice(0, pidx) === 'omniroute' && !this.omniRunning) {
-          this.dropdown = ''
-          this.modelFilter = ''
-          if (!confirm('OmniRoute is not started yet.\nEnable and start it now?')) return
-          this.omniPendingModel = model
-          this.useOmniRoute()
-          return
-        }
         this.currentModel = model
         localStorage.setItem('aichat_pi_last_model', this.currentModel)
         this.dropdown = ''
@@ -1988,7 +1953,7 @@
           this.providerList = (this.providerList || []).map((p) => Object.assign({}, p, { current: p.name === this.currentProvider }))
         }
         this.refreshCtx()
-        if (pidx > 0 && model.slice(0, pidx) !== 'omniroute') {
+        if (pidx > 0) {
           const sel = (this.providerList || []).find((x) => x.name === model.slice(0, pidx))
           if (sel && !sel.keySet) {
             this.showNotify('Please enter the API key for ' + sel.name + ' first', 'error')
@@ -2362,14 +2327,8 @@
               else if (self.providerHidden[p.name]) delete self.providerHidden[p.name]
             })
           }
-          self.omniCurrent = !!(data && data.omniCurrent)
-          self.omniStatus = data && data.omniStatus ? data.omniStatus : 'offline'
-          self.omniRunning = !!(data && data.omniRunning)
-          // Sync OmniRoute hidden state
-          if (data.omniHidden) self.providerHidden['omniroute'] = true
-          else if (self.providerHidden['omniroute']) delete self.providerHidden['omniroute']
           const cur = (self.providerList || []).find((p) => p.current)
-          self.currentProvider = self.omniCurrent ? 'omniroute' : (cur ? cur.name : '')
+          self.currentProvider = cur ? cur.name : ''
           return data || {}
         }).catch(() => {})
       },
@@ -2515,7 +2474,6 @@
           const cur = (this.providerList || []).find((p) => p.current)
           if (cur) name = cur.name
         }
-        if (this.omniCurrent || name === 'omniroute') return true
         const p = (this.providerList || []).find((x) => x.name === name)
         if (!name || !p || !p.keySet) {
           if (p) this.showNotify('Please enter the API key for ' + name + ' first')
@@ -2526,11 +2484,7 @@
         return true
       },
       confirmDeleteOrHide(name) {
-        let p = this.providerList.find((x) => x.name === name)
-        // OmniRoute is not in providerList, create a minimal object
-        if (!p && name === 'omniroute') {
-          p = { name: 'omniroute', current: this.omniCurrent }
-        }
+        const p = this.providerList.find((x) => x.name === name)
         if (!p) return
         this.delHideConfirm = { show: true, name: name, provider: p }
       },
@@ -2546,11 +2500,8 @@
       },
       toggleProviderHidden(name) {
         const self = this
-        // OmniRoute is not in providerList, skip the check
-        if (name !== 'omniroute') {
-          const p = self.providerList.find((x) => x.name === name)
-          if (!p) return
-        }
+        const p = self.providerList.find((x) => x.name === name)
+        if (!p) return
         self.providerBusy = true
         self.fetchFend('provider_toggle_hidden', { name: name }, 10000).then((data) => {
           self.providerBusy = false
@@ -2562,7 +2513,7 @@
             if (data.hidden) {
               self.showNotify('Provider ' + name + ' hidden', 'success')
               if (self.currentProvider === name && self.providerList.length > 1) {
-                const next = self.providerList.find((x) => !self.providerHidden[x.name] && x.name !== 'omniroute')
+                const next = self.providerList.find((x) => !self.providerHidden[x.name])
                 if (next) self.useProvider(next.name)
               }
             } else {
@@ -2626,104 +2577,6 @@
         }).catch((e) => {
           self.providerBusy = false
           self.showNotify('Failed: ' + e.message, 'error')
-        })
-      },
-      useOmniRoute() {
-        const self = this
-        this.omniOverlay = true
-        this.omniBusy = true
-        this.omniErr = ''
-        this.omniLog = []
-        this.omniCmd = ''
-        this.omniProgress = 'Checking OmniRoute...'
-        // 复用 pi-main 这条 SSE，不再为 OmniRoute 单独开随机 channel
-        const onOmniMsg = (d) => {
-          if (!self.omniBusy) return
-          if (d.type === 'cmd') {
-            self.omniCmd = d.content
-            return
-          }
-          if (d.type === 'progress') {
-            self.omniLog.push(String(d.content).replace(/\s+/g, ' ').trim())
-            if (self.omniLog.length > 200) self.omniLog.shift()
-            self.$nextTick(() => {
-              const el = self.$refs.omniLog
-              if (el) el.scrollTop = el.scrollHeight
-            })
-            return
-          }
-          if (d.type === 'full_log') {
-            self.omniLog = String(d.content).split('\n').filter(Boolean)
-            self.$nextTick(() => {
-              const el = self.$refs.omniLog
-              if (el) el.scrollTop = el.scrollHeight
-            })
-            return
-          }
-          if (d.type === 'done' && d.status) {
-            delete self.sseHandlers[PI_MAIN_CH]
-            self.omniBusy = false
-            self.omniOverlay = false
-            self.fetchFend('provider_save', { name: 'omniroute', apiKey: '' }, 10000).then((data) => {
-              if (data && data.ok) {
-                self.showNotify('OmniRoute enabled', 'success')
-                self.omniCurrent = true
-                self.currentProvider = 'omniroute'
-                self.providerOverlay = false
-                const pickModel = self.omniPendingModel || (data && data.model) || ''
-                self.omniPendingModel = ''
-                self.loadModels().then(() => {
-                  if (pickModel) self.switchDefaultModel(pickModel)
-                  else self.selectModel('')
-                })
-              } else {
-                self.showNotify('Failed to save config: ' + ((data && data.error) || 'unknown'), 'error')
-              }
-            }).catch((err) => {
-              self.showNotify('Failed: ' + err.message, 'error')
-            })
-            return
-          }
-          if (d.type === 'error') {
-            delete self.sseHandlers[PI_MAIN_CH]
-            self.omniBusy = false
-            self.omniErr = d.content
-            return
-          }
-        }
-        self.sseHandlers[PI_MAIN_CH] = onOmniMsg
-        this.fetchFend('ensure_omniroute', { installId: PI_MAIN_CH }, 180000).then((data) => {
-          if (data && data.ok && data.running) {
-            delete self.sseHandlers[PI_MAIN_CH]
-            self.omniBusy = false
-            self.omniOverlay = false
-            self.fetchFend('provider_save', { name: 'omniroute', apiKey: '' }, 10000).then((sav) => {
-              if (sav && sav.ok) {
-                self.showNotify('OmniRoute enabled', 'success')
-                self.omniCurrent = true
-                self.currentProvider = 'omniroute'
-                self.providerOverlay = false
-                const pickModel = self.omniPendingModel || (sav && sav.model) || ''
-                self.omniPendingModel = ''
-                self.loadModels().then(() => {
-                  if (pickModel) self.switchDefaultModel(pickModel)
-                  else self.selectModel('')
-                })
-              } else {
-                self.showNotify('Failed to save config: ' + ((sav && sav.error) || 'unknown'), 'error')
-              }
-            }).catch((err) => {
-              self.showNotify('Failed: ' + err.message, 'error')
-            })
-          } else if (data && !data.ok && data.error) {
-            delete self.sseHandlers[PI_MAIN_CH]
-            self.omniBusy = false
-            self.omniErr = data.error
-          }
-        }).catch((e) => {
-          delete self.sseHandlers[PI_MAIN_CH]
-          self.omniBusy = false
-          self.omniErr = e.message
         })
       },
       openCustomProvider() {
@@ -3788,9 +3641,6 @@
         const self = this
         self.startInstall()
       },
-      retryOmni() {
-        this.useOmniRoute()
-      },
       reasoningScroll(ev) {
         // 同消息区：只在这里恢复跟随，暂停交给 onUserScroll 的用户操作判定
         const el = ev.target
@@ -3807,14 +3657,6 @@
           if (el.__stick === undefined) el.__stick = true
           if (el.__stick) el.scrollTop = el.scrollHeight
         })
-      },
-      omniToProviders() {
-        delete this.sseHandlers[PI_MAIN_CH]
-        this.omniOverlay = false
-        this.omniErr = ''
-        this.omniBusy = false
-        this.omniPendingModel = ''
-        this.showProviderPicker()
       },
       initApp() {
         if (_inited) return
@@ -3845,9 +3687,6 @@
           self.refreshCtx()
           self.loadProviders().then(() => {
             if (!self.currentProvider) self.showProviderPicker()
-            else if (self.omniCurrent && self.omniStatus && self.omniStatus.indexOf('not running') >= 0) {
-              self.useOmniRoute()
-            }
           })
           // 加载 elecV2P 主题
           self.loadElecV2PTheme()
@@ -4000,7 +3839,7 @@
             if (self.sseHandlers[d.runId]) self.sseHandlers[d.runId](d)
             return
           }
-          // 安装/OmniRoute 进度事件不带 runId，统一交给 pi-main 上注册的操作 handler
+          // 安装进度事件不带 runId，统一交给 pi-main 上注册的操作 handler
           if (self.sseHandlers[PI_MAIN_CH]) self.sseHandlers[PI_MAIN_CH](d)
         } catch(e) {}
       }
@@ -4037,7 +3876,6 @@ const path = require('path')
 const os = require('os')
 
 const PI_BIN = 'pi'
-const OMNI_HOST = process.env.OMNIROUTE_URL || 'http://127.0.0.1:20128'
 const WS_KEY = 'pi_workspace'
 const APP_CH = 'pi-main'
 
@@ -4306,29 +4144,6 @@ const dedupeList = (arr) => {
   return out
 }
 
-const fetchOmniModels = () => {
-  return new Promise((resolve) => {
-    httpGetUrl(OMNI_HOST + '/v1/models', 6000, 3).then((r) => {
-      let models = []
-      if (r.status === 200 && r.body) {
-        try {
-          const parsed = JSON.parse(r.body)
-          const list = (parsed && parsed.data) || []
-          models = list.filter((m) => m && m.id).map((m) => {
-            return {
-              id: String(m.id),
-              name: m.name || m.id,
-              contextWindow: m.context_length || 128000,
-              maxTokens: m.max_output_tokens || 16384
-            }
-          })
-        } catch(e) {}
-      }
-      resolve(models)
-    }).catch(() => resolve([]))
-  })
-}
-
 const getWorkDir = () => {
   // 工作目录可随时重新设置，无持久化必要：直接用 $cache（跨请求共享），重启后回 process.cwd() 默认
   try {
@@ -4491,7 +4306,6 @@ $fend('providers', (data) => {
   let eff = def
   if (pm.provider) {
     if ((mj.providers || {})[pm.provider]) eff = pm.provider
-    else if (pm.provider === 'oc' && (mj.providers || {}).omniroute) eff = 'omniroute'
   }
   const hidden = ((st.hiddenProviders) || []).filter((x) => typeof x === 'string')
   const deleted = getDeletedProviders(st)
@@ -4505,31 +4319,13 @@ $fend('providers', (data) => {
     list.push({ name: p.name, baseUrl: existing.baseUrl || p.baseUrl, api: existing.api || p.api, hasKey: hasKey, keySet: !!existing.apiKey, current: eff === p.name, custom: false, overridden: !!(existing.models && existing.models.length), hidden: isHidden, models: presetModels.map((m) => (m && m.id) || '').filter(Boolean) })
   }
   for (const key in (mj.providers || {})) {
-    if (key === 'omniroute') continue
     if (PROVIDER_PRESETS.find((p) => p.name === key)) continue
     const isHidden = hidden.indexOf(key) >= 0
     const existing = mj.providers[key] || {}
     const hasKey = !!(existing.apiKey && String(existing.apiKey) !== '' && !/^\$/.test(String(existing.apiKey)))
     list.push({ name: key, baseUrl: existing.baseUrl || '', api: existing.api || 'openai-completions', hasKey: hasKey, keySet: !!existing.apiKey, current: eff === key, custom: true, hidden: isHidden, models: (existing.models || []).map((m) => (m && m.id) || '').filter(Boolean) })
   }
-  let omniCurrent = eff === 'omniroute'
-  let omniStatus = 'disabled'
-  if (omniCurrent) omniStatus = (mj.providers || {}).omniroute ? 'enabled · default provider' : 'pending config'
-  else if ((mj.providers || {}).omniroute) omniStatus = 'installed · not default'
-  return new Promise((resolve) => {
-    httpGetUrl(OMNI_HOST + '/', 3000).then((r) => {
-      const running = r.status === 200
-      if (running) {
-        if (omniStatus.indexOf('enabled') < 0 && omniStatus.indexOf('pending') < 0) omniStatus = 'running'
-        else if (omniStatus.indexOf('pending') === 0) omniStatus = 'running · pending config'
-      } else {
-        if (omniStatus.indexOf('enabled') >= 0) omniStatus = 'default but not running'
-      }
-      const omniHidden = hidden.indexOf('omniroute') >= 0
-      resolve({ ok: true, providers: list, omniCurrent: omniCurrent, omniStatus: omniStatus, hasOmniConfig: !!(mj.providers || {}).omniroute, omniRunning: running, omniHidden: omniHidden })
-    }).catch(() => { const omniHidden = hidden.indexOf('omniroute') >= 0
-      resolve({ ok: true, providers: list, omniCurrent: omniCurrent, omniStatus: omniStatus, hasOmniConfig: !!(mj.providers || {}).omniroute, omniRunning: false, omniHidden: omniHidden }) })
-  })
+  return { ok: true, providers: list }
 })
 
 $fend('provider_save', (data) => {
@@ -4539,33 +4335,6 @@ $fend('provider_save', (data) => {
     const mj = readModelsJson() || { providers: {} }
     if (!mj.providers) mj.providers = {}
     const st = readSettingsJson()
-    if (name === 'omniroute') {
-      const old = mj.providers.omniroute || {}
-      mj.providers.omniroute = Object.assign({ baseUrl: OMNI_HOST + '/v1', api: 'openai-completions', apiKey: old.apiKey || 'omniroute', authHeader: true }, old, { compat: old.compat || { supportsDeveloperRole: false, supportsReasoningEffort: false, thinkingFormat: 'deepseek' } })
-      st.defaultProvider = 'omniroute'
-      delete st.defaultModel
-      return new Promise((resolve) => {
-        fetchOmniModels().then((models) => {
-          if (models.length) {
-            mj.providers.omniroute.models = models
-            st.defaultModel = 'omniroute/' + models[0].id
-          } else if (!(mj.providers.omniroute.models || []).length) {
-            mj.providers.omniroute.models = []
-          }
-          writeFileJson(modelsFile(), mj)
-          writeFileJson(SETTINGS_FILE(), st)
-          try { $cache.set('pi_models_cache', 'null') } catch(e) {}
-          try { $cache.set('pi_models_time', '0') } catch(e) {}
-          resolve({ ok: true, model: String(st.defaultModel || '') })
-        }).catch(() => {
-          writeFileJson(modelsFile(), mj)
-          writeFileJson(SETTINGS_FILE(), st)
-          try { $cache.set('pi_models_cache', 'null') } catch(e) {}
-          try { $cache.set('pi_models_time', '0') } catch(e) {}
-          resolve({ ok: true, model: String(st.defaultModel || '') })
-        })
-      })
-    } else {
       const preset = PROVIDER_PRESETS.find((p) => p.name === name)
       const apiKey = data && data.apiKey ? String(data.apiKey).trim() : ''
       if (!apiKey) {
@@ -4617,7 +4386,6 @@ $fend('provider_save', (data) => {
           resolve({ ok: true, model: String(st.defaultModel || '') })
         })
       })
-    }
   } catch(e) {
     return { ok: false, error: e.message }
   }
@@ -4631,7 +4399,6 @@ $fend('provider_custom_save', (data) => {
   if (!name) return { ok: false, error: 'provider name required' }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return { ok: false, error: 'name must be letters/numbers/hyphens only' }
   if (!baseUrl) return { ok: false, error: 'base URL required' }
-  if (name === 'omniroute') return { ok: false, error: 'name "omniroute" is reserved' }
   try {
     const mj = readModelsJson() || { providers: {} }
     if (!mj.providers) mj.providers = {}
@@ -4697,7 +4464,6 @@ $fend('provider_toggle_hidden', (data) => {
 $fend('provider_delete', (data) => {
   const name = data && data.name ? String(data.name).trim() : ''
   if (!name) return { ok: false, error: 'provider name required' }
-  if (name === 'omniroute') return { ok: false, error: 'omniroute cannot be deleted' }
   try {
     const mj = readModelsJson() || { providers: {} }
     if (!mj.providers) mj.providers = {}
@@ -4749,20 +4515,6 @@ $fend('models', async () => {
     $cache.set('pi_models_cache', JSON.stringify(list))
     $cache.set('pi_models_time', String(now))
     return { models: list }
-  }
-  const mj = readModelsJson() || { providers: {} }
-  if ((mj.providers || {}).omniroute) {
-    const omniModels = await fetchOmniModels()
-    if (omniModels.length) {
-      mj.providers.omniroute.models = omniModels
-      writeFileJson(modelsFile(), mj)
-      const omniList = collectConfiguredModels(readModelsJson())
-      if (omniList.length) {
-        $cache.set('pi_models_cache', JSON.stringify(omniList))
-        $cache.set('pi_models_time', String(now))
-        return { models: omniList }
-      }
-    }
   }
   try {
     const r = await execAsync(redirCmd(PI_BIN + ' --list-models'), 15000)
@@ -6105,52 +5857,6 @@ $fend('compact', (data) => {
   })
 })
 
-const resolveOmniVersion = (tries) => {
-  return new Promise((resolve) => {
-    const attempt = (n) => {
-      execAsync(redirCmd('omniroute --version'), 5000).then((v) => {
-        resolve({ ok: true, version: v.stdout.trim() || 'unknown' })
-      }).catch((e) => {
-        if (n > 1) setTimeout(() => { attempt(n - 1) }, 1000)
-        else resolve({ ok: false })
-      })
-    }
-    attempt(tries || 2)
-  })
-}
-
-const waitForOmniReady = (timeout) => {
-  return new Promise((resolve) => {
-    const start = Date.now()
-    const check = () => {
-      httpGetUrl(OMNI_HOST + '/', 2000).then((r) => {
-        if (r.status === 200) resolve(true)
-        else if (Date.now() - start > timeout) resolve(false)
-        else setTimeout(check, 2000)
-      }).catch(() => {
-        if (Date.now() - start > timeout) resolve(false)
-        else setTimeout(check, 2000)
-      })
-    }
-    check()
-  })
-}
-
-const startOmniProcess = () => {
-  const omniEnv = Object.assign({}, process.env)
-  delete omniEnv.PORT
-  const proc = spawn('omniroute', [], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-    shell: IS_WIN,
-    env: omniEnv
-  })
-  proc.on('error', (e) => { console.log('[ensure_omniroute] spawn error:', e.message) })
-  proc.unref()
-  return proc
-}
-
 const resolvePiVersion = (tries) => {
   return new Promise((resolve) => {
     const attempt = (n) => {
@@ -6186,9 +5892,8 @@ $fend('ensure_pi', async (data) => {
   if (r.ok) {
     const version = r.version
     console.log('[ensure_pi] version:', version)
-    const omni = await httpGetUrl(OMNI_HOST + '/', 4000)
-    if (runId) $ws.sse(runId, JSON.stringify({ type: 'done', version: version, omni: omni.status === 200 }))
-    return { ok: true, installing: false, version: version, omni: omni.status === 200 }
+    if (runId) $ws.sse(runId, JSON.stringify({ type: 'done', version: version }))
+    return { ok: true, installing: false, version: version }
   }
   if (!runId) return { error: 'no installId' }
   try {
@@ -6231,11 +5936,10 @@ $fend('ensure_pi', async (data) => {
               $cache.set('pi_version_time', String(Date.now()))
             } catch(e) {}
           }
-          const omni = await httpGetUrl(OMNI_HOST + '/', 4000)
-          console.log('[npm install] done, version:', version, 'omni:', omni.status)
+          console.log('[npm install] done, version:', version)
           if (!vr.ok) console.log('[npm install] version check failed:', vr.error && vr.error.message)
           $ws.sse(runId, JSON.stringify({ type: 'full_log', content: fullLog.join('\n') }))
-          $ws.sse(runId, JSON.stringify({ type: 'done', version: version, omni: omni.status === 200 }))
+          $ws.sse(runId, JSON.stringify({ type: 'done', version: version }))
         } else {
           $ws.sse(runId, JSON.stringify({ type: 'full_log', content: fullLog.join('\n') }))
           $ws.sse(runId, JSON.stringify({ type: 'error', content: 'npm install failed (code ' + code + ')' }))
@@ -6255,88 +5959,6 @@ $fend('ensure_pi', async (data) => {
     return { ok: true, installing: true }
   }
 })
-
-$fend('ensure_omniroute', async (data) => {
-  const runId = data && data.installId
-  const omniCheck = await httpGetUrl(OMNI_HOST + '/', 4000)
-  if (omniCheck.status === 200) {
-    console.log('[ensure_omniroute] already running')
-    if (runId) $ws.sse(runId, JSON.stringify({ type: 'done', status: 'running' }))
-    return { ok: true, running: true }
-  }
-  const installed = await resolveOmniVersion(2)
-  if (!installed.ok) {
-    if (!runId) return { ok: false, error: 'omniroute not installed and no installId' }
-    try {
-      const INSTALL_CMD = 'npm install -g omniroute --loglevel=verbose'
-      $ws.sse(runId, JSON.stringify({ type: 'cmd', content: INSTALL_CMD }))
-      const proc = spawn(IS_WIN ? process.env.COMSPEC : 'sh',
-        IS_WIN ? ['/d', '/s', '/c', INSTALL_CMD + ' 2>&1'] : ['-c', INSTALL_CMD + ' 2>&1'],
-        { timeout: 180000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
-      const fullLog = []
-      const sendProgress = (text) => {
-        const lines = stripAnsi(text.toString()).split('\n').filter(Boolean)
-        for (const l of lines) {
-          const line = l.trim()
-          console.log('[omniroute install]', line)
-          if (line) {
-            fullLog.push(line)
-            if (fullLog.length > 2000) fullLog.splice(0, fullLog.length - 2000)
-            $ws.sse(runId, JSON.stringify({ type: 'progress', content: line }))
-          }
-        }
-      }
-      proc.stdout.on('data', sendProgress)
-      proc.stderr.on('data', sendProgress)
-      proc.on('close', async (code) => {
-        try {
-          if (code === 0) {
-            $ws.sse(runId, JSON.stringify({ type: 'progress', content: 'OmniRoute installed, starting...' }))
-            startOmniProcess()
-            const ready = await waitForOmniReady(30000)
-            $ws.sse(runId, JSON.stringify({ type: 'full_log', content: fullLog.join('\n') }))
-            if (ready) {
-              console.log('[ensure_omniroute] installed and started')
-              $ws.sse(runId, JSON.stringify({ type: 'done', status: 'started' }))
-            } else {
-              $ws.sse(runId, JSON.stringify({ type: 'error', content: 'OmniRoute started but not responding on ' + OMNI_HOST }))
-            }
-          } else {
-            $ws.sse(runId, JSON.stringify({ type: 'full_log', content: fullLog.join('\n') }))
-            $ws.sse(runId, JSON.stringify({ type: 'error', content: 'npm install failed (code ' + code + ')' }))
-          }
-        } catch(e) {
-          $ws.sse(runId, JSON.stringify({ type: 'full_log', content: fullLog.join('\n') }))
-          $ws.sse(runId, JSON.stringify({ type: 'error', content: e.message }))
-        }
-      })
-      proc.on('error', (e) => {
-        $ws.sse(runId, JSON.stringify({ type: 'full_log', content: fullLog.join('\n') }))
-        $ws.sse(runId, JSON.stringify({ type: 'error', content: e.message }))
-      })
-      return { ok: true, installing: true }
-    } catch(e) {
-      $ws.sse(runId, JSON.stringify({ type: 'error', content: e.message }))
-      return { ok: false, error: e.message }
-    }
-  }
-  if (!runId) return { ok: false, error: 'omniroute not running and no installId' }
-  $ws.sse(runId, JSON.stringify({ type: 'cmd', content: 'omniroute' }))
-  $ws.sse(runId, JSON.stringify({ type: 'progress', content: 'Starting OmniRoute...' }))
-  startOmniProcess()
-  const ready = await waitForOmniReady(30000)
-  if (ready) {
-    console.log('[ensure_omniroute] started')
-    $ws.sse(runId, JSON.stringify({ type: 'done', status: 'started' }))
-    return { ok: true, running: true }
-  } else {
-    $ws.sse(runId, JSON.stringify({ type: 'error', content: 'OmniRoute started but not responding on ' + OMNI_HOST }))
-    return { ok: false, error: 'OmniRoute not responding' }
-  }
-})
-
-// 旧版遗留的 aichat_sessions / aichat_pinned_sessions 存储键已废弃：
-// 会话列表现由 pi_sessions fend 直接读取 pi CLI 的 sessions 目录
 </script>
 </body>
 </html>
