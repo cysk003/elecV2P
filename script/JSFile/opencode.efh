@@ -186,7 +186,7 @@
     .ctx-bar.warn i { background: #e3b341; }
     .ctx-bar.danger i { background: var(--del); }
     .ctx-num { font-family: 'Cascadia Code', Consolas, monospace; }
-    #modelDropdown { left: auto; right: 0; }
+    #modelDropdown { left: 0; right: auto; }
     .dropdown {
       position: absolute; top: 100%; left: 0; margin-top: 4px;
       background: var(--bk2); border: 1px solid var(--bd); border-radius: 8px;
@@ -741,9 +741,6 @@
     @media (hover: none) {
       .session-item .s-del { opacity: .6; }
       .header .dropdown-trigger:hover b { text-decoration: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>

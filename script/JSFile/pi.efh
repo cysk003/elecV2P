@@ -232,7 +232,7 @@
     }
     .dropdown {
       position: absolute; top: 100%; left: 0; margin-top: 4px;
-      background: var(--bk2); background: color-mix(in srgb, var(--bk2) 32%, transparent);
+      background: var(--bk2);
       border: 1px solid var(--bd); border-radius: 8px;
       min-width: 260px; max-height: 350px; overflow-y: hidden; z-index: 200; display: none; flex-direction: column;
       box-shadow: 0 8px 24px rgba(0,0,0,.4); display: none;
@@ -789,12 +789,14 @@
     .notify {
       position: fixed; bottom: calc(var(--dock-h) + 28px + env(safe-area-inset-bottom, 0px));
       left: 50%; transform: translateX(-50%);
-      padding: 6px 14px; border-radius: 999px; font-size: 12px; z-index: 9998;
+      max-width: min(90vw, 720px); max-height: min(40vh, 320px);
+      overflow-y: auto; box-sizing: border-box;
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; line-height: 1.45; z-index: 9998;
       background: var(--del); color: #fff; opacity: 0; transition: opacity .25s;
-      pointer-events: none; white-space: nowrap;
+      pointer-events: none; white-space: normal; word-break: break-word; text-align: center;
     }
     .notify.success { background: var(--ok); }
-    .notify.show { opacity: 1; }
+    .notify.show { opacity: 1; pointer-events: auto; }
     .todo-panel {
       flex-shrink: 0; max-height: 140px; overflow-y: auto;
       background: transparent; border-top: 1px solid var(--bd);
