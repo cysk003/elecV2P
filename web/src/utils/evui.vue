@@ -15,7 +15,7 @@
       </h2>
       <div class="ediv_content" :style="ediv.style.content" v-html="ediv.content" @click="evDelegate($event, drid)" @keydown.ctrl.83.prevent.stop="evSave(drid)"></div>
       <div v-if="ediv.cbable" class="ediv_btncontainer">
-        <textarea class="elecTable_input ediv_cbdata" :style="ediv.style.cbdata" :placeholder="ediv.cbhint" v-model="ediv.cbdata" @keyup.ctrl.enter="cbsubmit(drid)"></textarea>
+        <textarea class="elecTable_input ediv_cbdata" :style="ediv.style.cbdata" :placeholder="ediv.cbhint" :aria-label="ediv.cbhint || ediv.cblabel" v-model="ediv.cbdata" @keyup.ctrl.enter="cbsubmit(drid)"></textarea>
         <button class="elecBtn ediv_cbbtn" :style="ediv.style.cbbtn" @click="cbsubmit(drid)">{{ ediv.cblabel }}</button>
       </div>
     </VueDragResize>

@@ -4,13 +4,13 @@
     <main class="content">
       <div class="setting setting--home">
         <div class="wp50 minw320 eflex_grow1" @keydown.ctrl.83.prevent.stop="homepageSave()">
-          <label class="setting_label" title="可访问此后台界面的完整 URL。用于 RSS 订阅及脚本中的 __home 参数">{{ $t('homepage') }}：</label>
-          <input v-model.trim="homepage" name="homepage" class="setting_input" :placeholder="init_url">
+          <label class="setting_label" for="set_homepage" title="可访问此后台界面的完整 URL。用于 RSS 订阅及脚本中的 __home 参数">{{ $t('homepage') }}：</label>
+          <input v-model.trim="homepage" name="homepage" id="set_homepage" class="setting_input" :placeholder="init_url">
           <button @click="homepageSave()" class="elecBtn">{{ $t('save') }}</button>
         </div>
         <div class="wp50 minw320 eflex_grow1" @keydown.ctrl.83.prevent.stop="langSave()">
-          <label class="setting_label" title="仅供参考">{{ $t('language') }}：</label>
-          <select class="setting_select setting_select--short" v-model="lang">
+          <label class="setting_label" for="set_lang" title="仅供参考">{{ $t('language') }}：</label>
+          <select class="setting_select setting_select--short" v-model="lang" id="set_lang">
             <option value="zh-CN">{{ $t('zh') }}</option>
             <option value="en">{{ $t('en') }}</option>
           </select>
@@ -20,8 +20,8 @@
       </div>
       <div class="setting setting--log">
         <div class="wp50 minw320 eflex_grow1" @keydown.ctrl.83.prevent.stop="glevelSet()">
-        <label class="setting_label" title="后台日志输出等级">{{ $t('logs') }}{{ $t('level') }}：</label>
-        <select v-model='gloglevel' class="setting_select">
+        <label class="setting_label" for="set_gloglevel" title="后台日志输出等级">{{ $t('logs') }}{{ $t('level') }}：</label>
+        <select v-model='gloglevel' class="setting_select" id="set_gloglevel">
           <option>error</option>
           <option>notify</option>
           <option>info</option>
@@ -30,8 +30,8 @@
         <button @click="glevelSet()" class="elecBtn">{{ $t('save') }}</button>
         </div>
         <div class="wp50 minw320 eflex_grow1" @keydown.ctrl.83.prevent.stop="gsliceSet()">
-          <label class="setting_label" title="后台日志输出格式">{{ $t('format') }}：</label>
-          <select v-model='glogslicebegin' class="setting_select">
+          <label class="setting_label" for="set_glogslicebegin" title="后台日志输出格式">{{ $t('format') }}：</label>
+          <select v-model='glogslicebegin' class="setting_select" id="set_glogslicebegin">
             <option value="0">YYYY-MM-DD HH:mm:ss.SSS</option>
             <option value="5">MM-DD HH:mm:ss.SSS</option>
             <option value="11">HH:mm:ss.SSS</option>
@@ -41,17 +41,17 @@
       </div>
       <div class="setting setting--webhook">
         <div class="wp50 minw320 eflex_grow1" @keydown.ctrl.83.prevent.stop="wbrtokenSave()">
-        <label class="setting_label" title="服务器访问 token(非常重要)">WEBHOOK TOKEN：</label>
+        <label class="setting_label" for="set_wbrtoken" title="服务器访问 token(非常重要)">WEBHOOK TOKEN：</label>
         <div class="incon">
-          <input v-model.trim="wbrtoken" name="wbrtoken" class="setting_input incon_input">
+          <input v-model.trim="wbrtoken" name="wbrtoken" id="set_wbrtoken" class="setting_input incon_input">
           <span @click="wbrtoken=$uStr.UUID()" class="icon cursor incon_icon" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" v-html="icon.sync"></span>
         </div>
         <button @click="wbrtokenSave()" class="elecBtn">{{ $t('save') }}</button>
         </div>
         <div class="wp50 minw320 eflex_grow1" @keydown.ctrl.83.prevent.stop="wbrscriptSave()">
-          <label title="webhook 其他 payload 处理脚本" class="setting_label">SCRIPT：</label>
+          <label title="webhook 其他 payload 处理脚本" class="setting_label" for="set_wbrscript">SCRIPT：</label>
           <checkbox :oCheck="wbrscript" />
-          <input v-model.trim="wbrscript.target" name="wbrscript" class="setting_input setting_input--middle" placeholder="webhook.js">
+          <input v-model.trim="wbrscript.target" name="wbrscript" id="set_wbrscript" class="setting_input setting_input--middle" placeholder="webhook.js">
           <button class="elecBtn" @click="wbrscriptSave()">{{ $t('save') }}</button>
         </div>
         <div v-show="userid" class="w100" title="基于 WEBHOOK TOKEN 自动生成 无法自定义及反推">
@@ -67,22 +67,22 @@
           <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.notify }" role="button" tabindex="0" :aria-expanded="!collapse.notify" :aria-label="collapse.notify ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click="collapse.notify=!collapse.notify"></span>
         </h2>
         <div class="setting--notify">
-          <label class="setting_label">
+          <label class="setting_label" for="set_ifttt">
             <a href="https://help.ifttt.com/hc/en-us/articles/115010230347-Webhooks-service-FAQ" target="_blank" class="cursor--help">IFTTT</a> KEY：</label>
           <checkbox :oCheck="CONFIG_FEED.iftttid" />
-          <input v-model.trim="CONFIG_FEED.iftttid.key" name="ifttt" class="setting_input" placeholder="xxxxxxxxxxxxxxxxxxxxxx">
+          <input v-model.trim="CONFIG_FEED.iftttid.key" name="ifttt" id="set_ifttt" class="setting_input" placeholder="xxxxxxxxxxxxxxxxxxxxxx">
           <button @click="iftttSave()" class="elecBtn">{{ $t('save') }}</button>
         </div>
         <div class="setting--notify">
-          <label class="setting_label"><a href="https://github.com/Finb/Bark" target="_blank" class="cursor--help">BARK</a> KEY：</label>
+          <label class="setting_label" for="set_barkkey"><a href="https://github.com/Finb/Bark" target="_blank" class="cursor--help">BARK</a> KEY：</label>
           <checkbox :oCheck="CONFIG_FEED.barkkey" />
-          <input v-model.trim="CONFIG_FEED.barkkey.key" name="barkkey" class="setting_input" placeholder="xxxxxxxxxxxxxxxxxxxxxx">
+          <input v-model.trim="CONFIG_FEED.barkkey.key" name="barkkey" id="set_barkkey" class="setting_input" placeholder="xxxxxxxxxxxxxxxxxxxxxx">
           <button @click="barkeySave()" class="elecBtn">{{ $t('save') }}</button>
         </div>
         <div class="setting--notify">
-          <label class="setting_label">自定义通知：</label>
+          <label class="setting_label" for="set_custnotify">自定义通知：</label>
           <checkbox :oCheck="CONFIG_FEED.custnotify" />
-          <input v-model.trim="CONFIG_FEED.custnotify.url" name="custnotify" class="setting_input" placeholder="https://xxx.xx.xxx/xxxxxx">
+          <input v-model.trim="CONFIG_FEED.custnotify.url" name="custnotify" id="set_custnotify" class="setting_input" placeholder="https://xxx.xx.xxx/xxxxxx">
           <select v-model='CONFIG_FEED.custnotify.type' class="setting_select setting_select--short">
             <option>GET</option>
             <option>POST</option>
@@ -96,9 +96,9 @@
           <button @click="custnotifySave()" class="elecBtn elecBtn--stlong">{{ $t('save') }}</button>
         </div>
         <div class="setting--notify">
-          <label class="setting_label">通知触发脚本：</label>
+          <label class="setting_label" for="set_runjs">通知触发脚本：</label>
           <checkbox :oCheck="CONFIG_FEED.runjs" />
-          <input v-model.lazy.trim="CONFIG_FEED.runjs.list" name="runjs" class="setting_input" placeholder="notify.js, test.js（多个脚本使用英文逗号进行分隔，支持远程链接）">
+          <input v-model.lazy.trim="CONFIG_FEED.runjs.list" name="runjs" id="set_runjs" class="setting_input" placeholder="notify.js, test.js（多个脚本使用英文逗号进行分隔，支持远程链接）">
           <button @click="notifyjsSave()" class="elecBtn">{{ $t('save') }}</button>
         </div>
         <div class="setting--notify">
@@ -138,16 +138,16 @@
                 <checkbox :oCheck="CONFIG_FEED.merge" />
               </label>
               <div>
-                <label class="setting_label">合并时间（秒）：</label>
-                <input type="number" v-model.number="CONFIG_FEED.merge.gaptime" name="mergetime" class="setting_input setting_input--number">
+                <label class="setting_label" for="set_mergetime">合并时间（秒）：</label>
+                <input type="number" v-model.number="CONFIG_FEED.merge.gaptime" name="mergetime" id="set_mergetime" class="setting_input setting_input--number">
               </div>
               <div>
                 <label class="setting_label">合并逻辑：</label>
                 <span class="setting_andor" role="button" tabindex="0" @click="CONFIG_FEED.merge.andor=!CONFIG_FEED.merge.andor">{{  CONFIG_FEED.merge.andor ? 'AND' : 'OR' }}</span>
               </div>
               <div>
-                <label class="setting_label">合并条数：</label>
-                <input type="number" v-model.number="CONFIG_FEED.merge.number" name="mergenum" class="setting_input setting_input--number">
+                <label class="setting_label" for="set_mergenum">合并条数：</label>
+                <input type="number" v-model.number="CONFIG_FEED.merge.number" name="mergenum" id="set_mergenum" class="setting_input setting_input--number">
               </div>
             </div>
             <i class="tip tip--small">当前设置表示：至少等 {{ CONFIG_FEED.merge.gaptime }} 秒 {{ CONFIG_FEED.merge.andor ? '且' : '或' }} 共有 {{ CONFIG_FEED.merge.number }} 条通知时合并发送（此设置对脚本内的通知函数无效，即脚本通知还是单独发送）</i>
@@ -162,16 +162,16 @@
         </h2>
         <div class="setting--other"><div class="eflex eflex--wrap w100">
           <div>
-            <label title="0 ms 表示不设定超时时间">TIMEOUT(ms): </label>
-            <input v-model.number="CONFIG_RUNJS.timeout" type="number" placeholder="0:不限制" class="setting_input setting_input--number">
+            <label title="0 ms 表示不设定超时时间" for="set_timeout">TIMEOUT(ms): </label>
+            <input v-model.number="CONFIG_RUNJS.timeout" type="number" placeholder="0:不限制" id="set_timeout" class="setting_input setting_input--number">
           </div>
           <div>
-            <label title="0 秒表示有则不更新">远程脚本更新最低时间间隔(秒):</label>
-            <input v-model.number="CONFIG_RUNJS.intervals" type="number" placeholder="0:有则不更新" name="intervals" class="setting_input setting_input--number">
+            <label title="0 秒表示有则不更新" for="set_intervals">远程脚本更新最低时间间隔(秒):</label>
+            <input v-model.number="CONFIG_RUNJS.intervals" type="number" placeholder="0:有则不更新" name="intervals" id="set_intervals" class="setting_input setting_input--number">
           </div>
           <div>
-            <label title="0 次表示不通知">每运行 </label>
-            <input v-model.number="CONFIG_RUNJS.numtofeed" type="number" placeholder="0:不通知" name="numtofeed" class="setting_input setting_input--number">
+            <label title="0 次表示不通知" for="set_numtofeed">每运行 </label>
+            <input v-model.number="CONFIG_RUNJS.numtofeed" type="number" placeholder="0:不通知" name="numtofeed" id="set_numtofeed" class="setting_input setting_input--number">
             <label> 次, 添加一个默认通知</label>
           </div>
         </div>
@@ -214,15 +214,15 @@
             <checkbox :oCheck="CONFIG_init" oKey="checkupdate" />
           </div>
           <div class="eflex eflex_grow1 emargin--d5em">
-            <label class="setting_label" title="在 elecV2P 启动时执行的脚本, 可用于配置基础执行环境，或发送启动通知等">启动时运行脚本:</label>
+            <label class="setting_label" for="set_initrunjs" title="在 elecV2P 启动时执行的脚本, 可用于配置基础执行环境，或发送启动通知等">启动时运行脚本:</label>
             <checkbox class="emargin--right" :oCheck="CONFIG_init" oKey="runjsenable" />
-            <input v-model.lazy.trim="CONFIG_init.runjs" name="init" class="elecTable_input" placeholder="python-install.js, feed.js, process.env.js（多个脚本请使用英文逗号进行分隔）">
+            <input v-model.lazy.trim="CONFIG_init.runjs" name="init" id="set_initrunjs" class="elecTable_input" placeholder="python-install.js, feed.js, process.env.js（多个脚本请使用英文逗号进行分隔）">
           </div>
           <button @click="initSave()" class="elecBtn emargin--d5em">{{ $t('save') }}</button>
         </div>
         <div class="setting setting--inline" @keydown.ctrl.83.prevent.stop="webUIPortSave()">
-          <label class="setting_label">webUI 主界面端口:</label>
-          <input v-model.number="webUI.port" type="number" name="webuiport" class="setting_input setting_input--number" placeholder="80">
+          <label class="setting_label" for="set_webport">webUI 主界面端口:</label>
+          <input v-model.number="webUI.port" type="number" name="webuiport" id="set_webport" class="setting_input setting_input--number" placeholder="80">
           <label class="setting_label setting_label--flex" title="是否使用 https 访问">
             <span>TLS：</span>
             <checkbox :oCheck="webUI.tls" />

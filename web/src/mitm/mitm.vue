@@ -27,8 +27,8 @@
             <th class="elecTable_th elecTable_th--check" title="全选/全不选">
               <input type="checkbox" class="echeckbox" @change="mitmCkall($event)">
             </th>
-            <th class="elecTable_th minw320">{{ $t('host') }}</th>
-            <th class="elecTable_th elecTable_th--name">{{ $t('note') }}</th>
+            <th class="elecTable_th minw320" id="mitm_th_host">{{ $t('host') }}</th>
+            <th class="elecTable_th elecTable_th--name" id="mitm_th_note">{{ $t('note') }}</th>
             <th class="elecTable_th elecTable_th--enable">{{ $t('enable_short') }}</th>
             <th class="elecTable_th minw62">{{ $t('operate_short') }}</th>
           </tr>
@@ -41,9 +41,9 @@
               <input class="echeckbox" type="checkbox" :value="String(index)" v-model="mitmCheck" />
             </td>
             <td class="elecTable_td">
-              <input type="text" v-model.trim="host.host" class="elecTable_input" placeholder="e.test.com">
+              <input type="text" v-model.trim="host.host" class="elecTable_input" placeholder="e.test.com" aria-labelledby="mitm_th_host">
             </td>
-            <td class="elecTable_td"><input type="text" v-model.trim="host.note" class="elecTable_input" placeholder="备注信息（可省略"></td>
+            <td class="elecTable_td"><input type="text" v-model.trim="host.note" class="elecTable_input" placeholder="备注信息（可省略" aria-labelledby="mitm_th_note"></td>
             <td class="elecTable_td"><checkbox :oCheck="host" /></td>
             <td class="elecTable_td"><span class="icon--op cursor" role="button" tabindex="0" :aria-label="$t('delete')" @click="mhostDel(index)" v-html="icon.delete"></span></td>
           </tr>

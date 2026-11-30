@@ -6,12 +6,12 @@
     </h2>
     <div class="w100" v-show="!collapse"><div class="setting setting--inline">
       <div>
-        <label>TIMEOUT(ms): </label>
-        <input type="number" v-model.number="config.timeout" class="setting_input setting_input--number" placeholder="0:不限制">
+        <label for="ea_timeout">TIMEOUT(ms): </label>
+        <input type="number" v-model.number="config.timeout" id="ea_timeout" class="setting_input setting_input--number" placeholder="0:不限制">
       </div>
       <div class="minw320">
-        <label title="当 header 中没有 User-Agent 时，使用此 UA">User-Agent: </label>
-        <select v-model="config.uagent" class="elecTable_select w220">
+        <label title="当 header 中没有 User-Agent 时，使用此 UA" for="ea_uagent">User-Agent: </label>
+        <select v-model="config.uagent" id="ea_uagent" class="elecTable_select w220">
           <option v-for="(name, u) in ualists" :value="u">{{ name }}</option>
         </select>
         <button @click="bUAManage=!bUAManage" class="elecBtn" :class="{ 'elecBtn--check': bUAManage }">{{ $t('manage') }}</button>
@@ -86,18 +86,18 @@
     <div class="setting_proxy" title="谨慎选择是否开启，不合理的设置可能会导致正常的网络请求被屏蔽">
       <div class="setting setting--inline">
         <div class="eflex">
-          <label class="minw160" title="可使用 request.token: '你的webhook token' 绕过屏蔽检测">{{ $t('forbid') }} URL</label>
+          <label class="minw160" for="ea_block" title="可使用 request.token: '你的webhook token' 绕过屏蔽检测">{{ $t('forbid') }} URL</label>
           <checkbox :oCheck="config.block" />
         </div>
-        <input v-model.lazy="config.block.regexp" class="setting_input setting_input--middle" placeholder="匹配内容 比如: abc|123 匹配方式: new RegExp('该内容').test(url)">
+        <input v-model.lazy="config.block.regexp" id="ea_block" class="setting_input setting_input--middle" placeholder="匹配内容 比如: abc|123 匹配方式: new RegExp('该内容').test(url)">
         <span class="tip">当网络请求 url 符合此正则表达式时，屏蔽该请求</span>
       </div>
       <div class="setting setting--inline">
         <div class="eflex">
-          <label class="minw160">{{ $t('allowed') }} URL</label>
+          <label class="minw160" for="ea_only">{{ $t('allowed') }} URL</label>
           <checkbox :oCheck="config.only" />
         </div>
-        <input v-model.lazy="config.only.regexp" class="setting_input setting_input--middle" placeholder="匹配内容 其他所有不符合该正则表达式的网络请求将被直接屏蔽掉">
+        <input v-model.lazy="config.only.regexp" id="ea_only" class="setting_input setting_input--middle" placeholder="匹配内容 其他所有不符合该正则表达式的网络请求将被直接屏蔽掉">
         <span class="tip">开启时，仅允许符合此正则表达式的网络请求通过</span>
       </div>
     </div>

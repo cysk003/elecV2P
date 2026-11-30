@@ -13,11 +13,11 @@
         </caption>
         <thead>
           <tr>
-            <th class="elecTable_th minw160">{{ $t('match') }}</th>
-            <th class="elecTable_th minw480">{{ $t('content') }}（{{ $t('regexp')}}）</th>
-            <th class="elecTable_th minw160">{{ $t('modifyto') }}</th>
-            <th class="elecTable_th minw480">{{ $t('target') }}</th>
-            <th class="elecTable_th minw160">{{ $t('timing') }}</th>
+            <th class="elecTable_th minw160" id="rules_th_match">{{ $t('match') }}</th>
+            <th class="elecTable_th minw480" id="rules_th_content">{{ $t('content') }}（{{ $t('regexp')}}）</th>
+            <th class="elecTable_th minw160" id="rules_th_modifyto">{{ $t('modifyto') }}</th>
+            <th class="elecTable_th minw480" id="rules_th_target">{{ $t('target') }}</th>
+            <th class="elecTable_th minw160" id="rules_th_timing">{{ $t('timing') }}</th>
             <th class="elecTable_th elecTable_th--enable">{{ $t('enable_short') }}</th>
             <th class="elecTable_th minw62">{{ $t('operate_short') }}</th>
           </tr>
@@ -25,7 +25,7 @@
         <tbody>
           <tr v-for="(el, index) in eplists" :key="index" :class="{ 'elecTable_tr--disabled': !el.enable }">
             <td class="elecTable_td">
-              <select v-model="el.mtype" class="elecTable_select">
+              <select v-model="el.mtype" class="elecTable_select" aria-labelledby="rules_th_match">
                 <option>url</option>
                 <option>host</option>
                 <option>useragent</option>
@@ -37,19 +37,19 @@
               </select>
             </td>
             <td class="elecTable_td">
-              <select v-if="el.mtype=='reqmethod'" v-model="el.match" class="elecTable_select">
+              <select v-if="el.mtype=='reqmethod'" v-model="el.match" class="elecTable_select" aria-labelledby="rules_th_content">
                 <option>GET</option>
                 <option>POST</option>
                 <option>PUT</option>
                 <option>DELETE</option>
               </select>
-              <select v-else-if="el.mtype=='resstatus'" v-model="el.match" class="elecTable_select">
+              <select v-else-if="el.mtype=='resstatus'" v-model="el.match" class="elecTable_select" aria-labelledby="rules_th_content">
                 <option>200</option><option>404</option><option>30x</option><option>50x</option>
               </select>
-              <input v-else type="text" v-model.lazy.trim="el.match" class="elecTable_input">
+              <input v-else type="text" v-model.lazy.trim="el.match" class="elecTable_input" aria-labelledby="rules_th_content">
             </td>
             <td class="elecTable_td">
-              <select v-model="el.ctype" class="elecTable_select">
+              <select v-model="el.ctype" class="elecTable_select" aria-labelledby="rules_th_modifyto">
                 <option value="js">{{ script }}</option>
                 <option value="block">{{ reject }}</option>
                 <option value="307">{{ redirect }}</option>
@@ -58,18 +58,18 @@
               </select>
             </td>
             <td class="elecTable_td">
-              <select v-if="el.ctype=='block'" v-model="el.target" class="elecTable_select">
+              <select v-if="el.ctype=='block'" v-model="el.target" class="elecTable_select" aria-labelledby="rules_th_target">
                 <option value="json">reject-json</option>
                 <option value="reject" selected="selected">reject-200</option>
                 <option>tinyimg</option>
               </select>
-              <select v-else-if="el.ctype=='ua'" v-model="el.target" class="elecTable_select">
+              <select v-else-if="el.ctype=='ua'" v-model="el.target" class="elecTable_select" aria-labelledby="rules_th_target">
                 <option v-for="(name, u) in uagentlists" :key="u" :value="u">{{ name }}</option>
               </select>
-              <input v-else type="text" v-model.lazy.trim="el.target" class="elecTable_input">
+              <input v-else type="text" v-model.lazy.trim="el.target" class="elecTable_input" aria-labelledby="rules_th_target">
             </td>
             <td class="elecTable_td" :class="[ el.stage === 'req' ? 'elecTable_td--req' : 'elecTable_td--res' ]">
-              <select v-model="el.stage" class="elecTable_select">
+              <select v-model="el.stage" class="elecTable_select" aria-labelledby="rules_th_timing">
                 <option value="req">{{ bfreq }}</option>
                 <option value="res" selected="selected">{{ bfres }}</option>
               </select>

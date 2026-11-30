@@ -15,9 +15,9 @@
             <th class="elecTable_th elecTable_th--check" :title="$ta('checkall', '/', 'checknone')">
               <input type="checkbox" class="echeckbox" @change="taskCkall($event)">
             </th>
-            <th class="elecTable_th elecTable_th--name">{{ $t('name') }}</th>
-            <th colspan="2" class="elecTable_th task_time">{{ $t('time') }}</th>
-            <th colspan="2" class="elecTable_th minw600" title="enter: 开始定时任务
+            <th class="elecTable_th elecTable_th--name" id="task_th_name">{{ $t('name') }}</th>
+            <th colspan="2" class="elecTable_th task_time" id="task_th_time">{{ $t('time') }}</th>
+            <th colspan="2" class="elecTable_th minw600" id="task_th_job" title="enter: 开始定时任务
 ctrl+enter: 测试运行任务
 alt +enter: 查看任务日志">{{ $t('task') }}</th>
             <th class="elecTable_th minw62" :title="$t('status')">{{ $t('status_short') }}</th>
@@ -30,11 +30,11 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
               <input type="checkbox" @change="taskGroupCheck(gid, $event)" class="echeckbox">
             </td>
             <td class="elecTable_td">
-              <input v-model.trim="tasklists[gid].name" class="elecTable_input" :placeholder="'id: ' + gid">
+              <input v-model.trim="tasklists[gid].name" class="elecTable_input" :placeholder="'id: ' + gid" aria-labelledby="task_th_name">
             </td>
             <td class="elecTable_td" colspan="5">
               <div class="eflex w100">
-                <input type="text" v-model.trim="tasklists[gid].note" class="elecTable_input" placeholder="分组备注说明（可省略">
+                <input type="text" v-model.trim="tasklists[gid].note" class="elecTable_input" placeholder="分组备注说明（可省略" aria-label="分组备注说明">
                 <input class="elecTable_input elecTable_cell100 elecBtn--mleft" v-model.trim.lazy="tasklists[gid].bkcolor" placeholder="背景色" title="当前分组背景颜色/图片">
                 <span class="elecBtn elecBtn--mleft elecBtn--uncheck">{{ tasklists[gid].active }}/{{ tasklists[gid].total }}</span>
               </div>
@@ -48,27 +48,27 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
           <tr v-for="(titem, tid) in tlist" :key="tid" :class="{ 'elecTable_tr--disabled': !titem.running, 'elecTable_tr--selected': taskChecked[tid] }">
             <td class="elecTable_td"><input type="checkbox" :value="tid" @change="taskSingleCheck(tid, $event)" class="echeckbox"></td>
             <td class="elecTable_td">
-              <input v-model.trim="titem.name" class="elecTable_input" :data-tid="tid" :placeholder="'id: ' + titem.id">
+              <input v-model.trim="titem.name" class="elecTable_input" :data-tid="tid" :placeholder="'id: ' + titem.id" aria-labelledby="task_th_name">
             </td>
             <td class="elecTable_td">
-              <select v-model="titem.type" class="elecTable_select">
+              <select v-model="titem.type" class="elecTable_select" aria-labelledby="task_th_time">
                 <option value="cron">{{ type_of_time.cron }}</option>
                 <option value="schedule">{{ type_of_time.schedule }}</option>
               </select>
             </td>
             <td class="elecTable_td">
-              <input v-model.trim="titem.time" class="elecTable_input" :data-tid="tid">
+              <input v-model.trim="titem.time" class="elecTable_input" :data-tid="tid" aria-labelledby="task_th_time">
             </td>
             <td class="elecTable_td task_select">
-              <select v-model="titem.job.type" class="elecTable_select" @change="titem.job.type === 'exec' ? titem.job.target = 'node -v' : ''">
+              <select v-model="titem.job.type" class="elecTable_select" @change="titem.job.type === 'exec' ? titem.job.target = 'node -v' : ''" aria-labelledby="task_th_job">
                 <option v-for='(value, key) in jobtype_select' :key="key" :value="key">{{ value }}</option>
               </select>
             </td>
             <td class="elecTable_td">
-              <select v-if="/^task/.test(titem.job.type)" v-model.trim="titem.job.target" class="elecTable_select">
+              <select v-if="/^task/.test(titem.job.type)" v-model.trim="titem.job.target" class="elecTable_select" aria-labelledby="task_th_job">
                 <option v-for='(item, key) in normlist' :key="key" :value="key">{{ item.name }}</option>
               </select>
-              <input v-else :data-tid="tid" v-model.trim="titem.job.target" class="elecTable_input">
+              <input v-else :data-tid="tid" v-model.trim="titem.job.target" class="elecTable_input" aria-labelledby="task_th_job">
             </td>
             <td class="elecTable_td" @click.prevent.stop="taskMenu($event, tid)" @contextmenu.prevent.stop="taskMenu($event, tid)">
               <span v-show="titem.running" class="icon--op icon--run" v-html="icon.sync"></span>
@@ -105,25 +105,25 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
           <tr v-for="(titem, tid, idx) in sublist" :key="tid" :class="{ 'elecTable_tr--selected': subimport.tid===tid }">
             <td class="elecTable_td"><input type="checkbox" @change="tasksubCheck(tid, $event)" class="echeckbox"></td>
             <td class="elecTable_td">
-              <input class="elecTable_input" v-model="titem.name" placeholder="订阅名称">
+              <input class="elecTable_input" v-model="titem.name" placeholder="订阅名称" aria-labelledby="task_th_name">
             </td>
             <td class="elecTable_td" title="自动更新订阅任务" :class="{ 'greenbk': titem.update_type!=='none' }">
-              <select v-model="titem.update_type" class="elecTable_select">
+              <select v-model="titem.update_type" class="elecTable_select" aria-labelledby="task_th_time">
                 <option value="none">{{ type_of_time.noupdate }}</option>
                 <option value="cron">{{ type_of_time.cron }}</option>
                 <option value="schedule">{{ type_of_time.schedule }}</option>
               </select>
             </td>
             <td class="elecTable_td" :class="{ 'greenbk': titem.update_type!=='none' }">
-              <input v-model.trim="titem.time" class="elecTable_input" :data-tid="tid" placeholder="自动更新时间">
+              <input v-model.trim="titem.time" class="elecTable_input" :data-tid="tid" placeholder="自动更新时间" aria-labelledby="task_th_time">
             </td>
             <td class="elecTable_td" title="同名任务更新方式">
-              <select v-model="titem.job.type" class="elecTable_select">
+              <select v-model="titem.job.type" class="elecTable_select" aria-labelledby="task_th_job">
                 <option v-for='(value, key) in subselect' :key="key" :value="key">{{ value }}</option>
               </select>
             </td>
             <td class="elecTable_td">
-              <input class="elecTable_input" v-model="titem.job.target" placeholder="订阅链接，不兼容其他软件的订阅格式。请勿添加不信任的来源链接">
+              <input class="elecTable_input" v-model="titem.job.target" placeholder="订阅链接，不兼容其他软件的订阅格式。请勿添加不信任的来源链接" aria-labelledby="task_th_job">
             </td>
             <td colspan="2" class="elecTable_td">
               <button class="elecBtn" @click="subGet(titem.job.target, tid)">{{ $t('fetch') }}</button>
@@ -137,10 +137,10 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
           <tr>
             <td colspan="6" class="elecTable_td">
               <div class="subdetail_head">
-                <label class="subdetail_label">{{ $ta('sub', 'name') }}: </label>
-                <input class="elecTable_input subdetail_name" v-model.lazy.trim="subexport.name" placeholder="elecV2P 定时任务订阅">
-                <label class="subdetail_label">{{ $ta('sub', 'note') }}: </label>
-                <input class="elecTable_input subdetail_note" v-model.lazy.trim="subexport.note" placeholder="这是一个适用于 elecV2P 的定时任务订阅。请不要添加未知来源的订阅">
+                <label class="subdetail_label" for="subexp_name">{{ $ta('sub', 'name') }}: </label>
+                <input class="elecTable_input subdetail_name" v-model.lazy.trim="subexport.name" id="subexp_name" placeholder="elecV2P 定时任务订阅">
+                <label class="subdetail_label" for="subexp_note">{{ $ta('sub', 'note') }}: </label>
+                <input class="elecTable_input subdetail_note" v-model.lazy.trim="subexport.note" id="subexp_note" placeholder="这是一个适用于 elecV2P 的定时任务订阅。请不要添加未知来源的订阅">
               </div>
             </td>
             <td colspan="3" class="elecTable_td">
@@ -149,7 +149,7 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
           </tr>
           <tr>
             <td colspan="9" class="elecTable_td">
-              <textarea class="editor_textarea subdetail_content" v-model.lazy.trim="subexportstr" placeholder='订阅内容格式如下: 
+              <textarea class="editor_textarea subdetail_content" v-model.lazy.trim="subexportstr" :aria-label="$ta('sub', 'content')" placeholder='订阅内容格式如下: 
 {
   name: "订阅名称",
   note: "订阅描述，可省略。不兼容其他软件的订阅格式。详细说明参考: https://github.com/elecV2/elecV2P-dei/tree/master/docs/06-task.md",
@@ -172,10 +172,10 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
           <tr>
             <td colspan="6" class="elecTable_td">
               <div class="subdetail_head">
-                <label class="subdetail_label">{{ $ta('sub', 'name') }}: </label>
-                <input class="elecTable_input subdetail_name" v-model.trim="subimport.name" placeholder="elecV2P 定时任务订阅">
-                <label class="subdetail_label">{{ $ta('sub', 'note') }}: </label>
-                <input class="elecTable_input subdetail_note" v-model.lazy.trim="subimport.note" placeholder="elecV2P 定时任务订阅。请不要添加未知来源的订阅">
+                <label class="subdetail_label" for="subimp_name">{{ $ta('sub', 'name') }}: </label>
+                <input class="elecTable_input subdetail_name" v-model.trim="subimport.name" id="subimp_name" placeholder="elecV2P 定时任务订阅">
+                <label class="subdetail_label" for="subimp_note">{{ $ta('sub', 'note') }}: </label>
+                <input class="elecTable_input subdetail_note" v-model.lazy.trim="subimport.note" id="subimp_note" placeholder="elecV2P 定时任务订阅。请不要添加未知来源的订阅">
               </div>
             </td>
             <td colspan="2" class="elecTable_td" title="绿色背景: 任务添加时即开始定时">
@@ -187,23 +187,23 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
           </tr>
           <tr v-for="(titem, ind) in subimport.list" :key="ind" :class="{ 'elecTable_tr--selected': tasksubChecklist.indexOf(ind) !== -1 }">
             <td class="elecTable_td"><input type="checkbox" :checked="tasksubChecklist.includes(ind)" @change="eTasksubCheck(ind, $event)" class="echeckbox"></td>
-            <td class="elecTable_td"><input v-model.lazy.trim="titem.name" class="elecTable_input"></td>
+            <td class="elecTable_td"><input v-model.lazy.trim="titem.name" class="elecTable_input" aria-labelledby="task_th_name"></td>
             <td class="elecTable_td">
-              <select v-model="titem.type" class="elecTable_select" @change="titem.time = titem.type === 'cron' ? '30 10 0 * * *' : titem.type === 'schedule' ? '3 2 3 2' : ''">
+              <select v-model="titem.type" class="elecTable_select" @change="titem.time = titem.type === 'cron' ? '30 10 0 * * *' : titem.type === 'schedule' ? '3 2 3 2' : ''" aria-labelledby="task_th_time">
                 <option value="cron">{{ type_of_time.cron }}</option>
                 <option value="schedule">{{ type_of_time.schedule }}</option>
               </select>
             </td>
             <td class="elecTable_td">
-              <input v-model.lazy.trim="titem.time" class="elecTable_input">
+              <input v-model.lazy.trim="titem.time" class="elecTable_input" aria-labelledby="task_th_time">
             </td>
             <td class="elecTable_td task_select">
-              <select v-model="titem.job.type" class="elecTable_select">
+              <select v-model="titem.job.type" class="elecTable_select" aria-labelledby="task_th_job">
                 <option v-for='(value, key) in jobtype_select' :key="key" :value="key">{{ value }}</option>
               </select>
             </td>
             <td class="elecTable_td">
-              <input v-model.lazy.trim="titem.job.target" class="elecTable_input">
+              <input v-model.lazy.trim="titem.job.target" class="elecTable_input" aria-labelledby="task_th_job">
             </td>
             <td colspan="3" class="elecTable_td" :class="{ 'greenbk': titem.running!==false }">
               <button class="elecBtn" @click.prevent="subTaskAdd(titem)">{{ $t('add', 'task') }}</button>

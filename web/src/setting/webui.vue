@@ -17,36 +17,36 @@
       <h3 class="title_inline" :title="$t('navbar_settings')">{{ $t('navbar_settings') }}</h3>
       <ul class="eflex eflex--wrap emargin">
         <li class="menunav_item" v-for="(nav, key) in menulist" :key="key">
-          <label>{{ key.toUpperCase() }}: {{ $t('name') }}</label>
-          <input class="emargin--left elecTable_input w220" type="text" v-model="nav.name" :placeholder="$t('name')">
-          <label class="emargin--left">{{ $t('show') }}</label>
-          <input class="echeckbox" type="checkbox" v-model="nav.show">
+          <label :for="'nav_name_' + key">{{ key.toUpperCase() }}: {{ $t('name') }}</label>
+          <input class="emargin--left elecTable_input w220" type="text" v-model="nav.name" :id="'nav_name_' + key" :placeholder="$t('name')">
+          <label class="emargin--left" :for="'nav_show_' + key">{{ $t('show') }}</label>
+          <input class="echeckbox" type="checkbox" v-model="nav.show" :id="'nav_show_' + key">
         </li>
       </ul>
       <span class="tip tip--small"> • {{ $t('navbar_hint') }}</span>
     </div>
     <div class="border setting setting--inline" v-show="!collapse">
       <div class="eflex">
-        <label>{{ $t('enable_theme') }}</label>
+        <label for="theme_name">{{ $t('enable_theme') }}</label>
         <checkbox :oCheck="theme_simple" />
-        <input class="emargin--left elecTable_input w220" type="text" v-model="theme_simple.name" :placeholder="$t('theme_name')">
+        <input class="emargin--left elecTable_input w220" type="text" v-model="theme_simple.name" id="theme_name" :placeholder="$t('theme_name')">
       </div>
       <div class="emargin">
-        <label>{{ $t('main_color') }}</label>
-        <input class="elecTable_input w120" type="text" v-model="theme_simple.mainbk" placeholder="#326733">
+        <label for="theme_mainbk">{{ $t('main_color') }}</label>
+        <input class="elecTable_input w120" type="text" v-model="theme_simple.mainbk" id="theme_mainbk" placeholder="#326733">
       </div>
       <div class="emargin">
-        <label>{{ $t('text_color') }}</label>
-        <input class="elecTable_input w120" type="text" v-model="theme_simple.maincl" placeholder="#ff9800">
+        <label for="theme_maincl">{{ $t('text_color') }}</label>
+        <input class="elecTable_input w120" type="text" v-model="theme_simple.maincl" id="theme_maincl" placeholder="#ff9800">
       </div>
       <div class="emargin">
-        <label>{{ $t('bg_image') }}</label>
-        <input class="elecTable_input w220" type="text" v-model="theme_simple.appbk" placeholder="url(https://x.xx/x.png)">
+        <label for="theme_appbk">{{ $t('bg_image') }}</label>
+        <input class="elecTable_input w220" type="text" v-model="theme_simple.appbk" id="theme_appbk" placeholder="url(https://x.xx/x.png)">
       </div>
       <div class="emargin eflex eflex--wrap w100">
         <div class="theme_style">
-          <label>{{ $t('extra_style') }}</label>
-          <textarea class="editor_textarea editor_textarea--oneline" v-model="theme_simple.style" placeholder="#app {--main-bk: #2E3784;--main-fc: #FFCB40;--main-cl: #64AAD0;}"></textarea>
+          <label for="theme_style">{{ $t('extra_style') }}</label>
+          <textarea class="editor_textarea editor_textarea--oneline" v-model="theme_simple.style" id="theme_style" placeholder="#app {--main-bk: #2E3784;--main-fc: #FFCB40;--main-cl: #64AAD0;}"></textarea>
         </div>
         <button class="elecBtn greenbk" @click="themePreview()">{{ $t('preview') }}</button>
         <button class="elecBtn w120" @click="themeSave()">{{ $t('save_as_fav') }}</button>

@@ -10,16 +10,16 @@
     <div v-show="!collapse && config.enable" class="w100">
       <div class="radius_bs border emargin"><div class="setting setting--inline">
         <div class="wp50">
-          <label class="setting_label">{{ $ta('allowed', 'access') }} IP（{{ $t('whitelist') }}）：</label>
-          <textarea v-model.trim="whitelist" name="whitelist" class="editor_textarea" placeholder="127.0.0.1
+          <label class="setting_label" for="sec_whitelist">{{ $ta('allowed', 'access') }} IP（{{ $t('whitelist') }}）：</label>
+          <textarea v-model.trim="whitelist" name="whitelist" id="sec_whitelist" class="editor_textarea" placeholder="127.0.0.1
 192.168.1.101
 182.xxx.x.125
 (仅可设置为 IP 地址)
 (白名单优先级高于黑名单)"></textarea>
         </div>
         <div class="wp50">
-          <label class="setting_label">{{ $ta('forbid', 'access') }} IP（{{ $t('blacklist') }}）：</label>
-          <textarea v-model.trim="blacklist" name="blacklist" class="editor_textarea" placeholder="172.20.10.2
+          <label class="setting_label" for="sec_blacklist">{{ $ta('forbid', 'access') }} IP（{{ $t('blacklist') }}）：</label>
+          <textarea v-model.trim="blacklist" name="blacklist" id="sec_blacklist" class="editor_textarea" placeholder="172.20.10.2
 *
 单独星号字符 * 表示屏蔽所有（只允许白名单中的 IP 通过）
 如果设置为 *，请务必先记下 WEBHOOK TOKEN"></textarea>
@@ -35,8 +35,8 @@
           <checkbox :oCheck="config.cookie" />
         </div>
         <div title="0: 表示不通知">
-          <label>{{ $t('every') }} </label>
-          <input v-model.number="config.numtofeed" type="number" name="numtofeed" class="setting_input setting_input--number" placeholder="0: 不通知">
+          <label for="sec_numtofeed">{{ $t('every') }} </label>
+          <input v-model.number="config.numtofeed" type="number" name="numtofeed" id="sec_numtofeed" class="setting_input setting_input--number" placeholder="0: 不通知">
           <label> {{ $ta('times', 'illegal', 'access') }}, {{ $ta('send', 'a', 'notify') }}</label>
         </div>
       </div></div>

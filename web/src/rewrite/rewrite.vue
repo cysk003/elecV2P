@@ -16,9 +16,9 @@
             <th class="elecTable_th elecTable_th--check" :title="$t('checkall')+'/'+$t('checknone')+'(ESC)'">
               <input type="checkbox" class="echeckbox" @change="rewriteCkall($event)">
             </th>
-            <th class="elecTable_th minw320">{{ $t('murl') }}（{{ $t('regexp') }}）</th>
-            <th class="elecTable_th minw160">{{ $t('timing') }}</th>
-            <th class="elecTable_th minw320" :title="$t('script')+' or reject '+$t('param')">{{ $t('script') }}</th>
+            <th id="rw_th_match" class="elecTable_th minw320">{{ $t('murl') }}（{{ $t('regexp') }}）</th>
+            <th id="rw_th_timing" class="elecTable_th minw160">{{ $t('timing') }}</th>
+            <th id="rw_th_script" class="elecTable_th minw320" :title="$t('script')+' or reject '+$t('param')">{{ $t('script') }}</th>
             <th class="elecTable_th elecTable_th--name">{{ $t('note') }}</th>
             <th class="elecTable_th elecTable_th--enable" :title="$t('enable')">{{ $t('enable_short') }}</th>
             <th class="elecTable_th minw62" :title="$t('operate')">{{ $t('operate_short') }}</th>
@@ -27,15 +27,15 @@
         <tbody tabindex="0">
           <tr v-for="(rewrite, index) in rewritelists" :key="index" :class="{ 'elecTable_tr--disabled': !rewrite.enable, 'elecTable_tr--selected': rewriteChecked[index] }">
             <td class="elecTable_td"><input type="checkbox" :value="index" v-model="rewriteCheck" class="echeckbox"></td>
-            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.match" class="elecTable_input"></td>
+            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.match" class="elecTable_input" aria-labelledby="rw_th_match"></td>
             <td class="elecTable_td" :class="[ rewrite.stage === 'req' ? 'elecTable_td--req' : 'elecTable_td--res' ]">
-              <select v-model="rewrite.stage" class="elecTable_select">
+              <select v-model="rewrite.stage" class="elecTable_select" aria-labelledby="rw_th_timing">
                 <option value="res" selected="selected">{{ bfres }}</option>
                 <option value="req">{{ bfreq }}</option>
               </select>
             </td>
-            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.target" class="elecTable_input"></td>
-            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.note" class="elecTable_input" placeholder="备注信息（可省略"></td>
+            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.target" class="elecTable_input" aria-labelledby="rw_th_script"></td>
+            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.note" class="elecTable_input" placeholder="备注信息（可省略" aria-label="备注信息"></td>
             <td class="elecTable_td"><checkbox :oCheck="rewrite" /></td>
             <td class="elecTable_td"><span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="rewriteDel(index)" v-html="icon.delete"></span></td>
           </tr>
@@ -56,7 +56,7 @@
             </td>
             <td class="elecTable_td" colspan="4">
               <div class="eflex w100">
-                <input type="text" v-model.trim="subr.name" class="elecTable_input elecTable_th--name" placeholder="订阅名称">
+                <input type="text" v-model.trim="subr.name" class="elecTable_input elecTable_th--name" placeholder="订阅名称" aria-label="订阅名称">
                 <input type="text" v-model.trim="subr.resource" class="elecTable_input elecBtn--mleft" placeholder="订阅地址" @keydown.alt.enter.prevent.exact="$uApi.open(subr.resource)" title="alt+enter 在新标签页中打开此订阅链接">
                 <button class="elecBtn elecBtn--mleft" @click="rewritesubUpdate(subr.resource, subuid)">{{ $t('fetch') }}</button>
                 <button v-if="rewritesubChecked.indexOf(subuid)!==-1" class="elecBtn elecBtn--mleft" data-method="exportRewrite" :data-parm="subuid" title="导出当前订阅下的所有规则">{{ $t('exportsub') }}</button>
@@ -73,15 +73,15 @@
           </tr>
           <tr v-for="(rewrite, index) in rewritesublist[subuid]" :class="{ 'elecTable_tr--disabled': !rewrite.enable, 'elecTable_tr--selected': rewriteChecked[subuid + '|' + index] }">
             <td class="elecTable_td"><input type="checkbox" :value="subuid + '|' + index" v-model="rewriteCheck" class="echeckbox"></td>
-            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.match" class="elecTable_input"></td>
+            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.match" class="elecTable_input" aria-labelledby="rw_th_match"></td>
             <td class="elecTable_td" :class="[ rewrite.stage === 'req' ? 'elecTable_td--req' : 'elecTable_td--res' ]">
-              <select v-model="rewrite.stage" class="elecTable_select">
+              <select v-model="rewrite.stage" class="elecTable_select" aria-labelledby="rw_th_timing">
                 <option value="res" selected="selected">{{ bfres }}</option>
                 <option value="req">{{ bfreq }}</option>
               </select>
             </td>
-            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.target" class="elecTable_input"></td>
-            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.note" class="elecTable_input" placeholder="备注信息（可省略"></td>
+            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.target" class="elecTable_input" aria-labelledby="rw_th_script"></td>
+            <td class="elecTable_td"><input type="text" v-model.trim="rewrite.note" class="elecTable_input" placeholder="备注信息（可省略" aria-label="备注信息"></td>
             <td class="elecTable_td"><checkbox :oCheck="rewrite" /></td>
             <td class="elecTable_td"><span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="rewriteDel(subuid + '|' + index)" v-html="icon.delete"></span></td>
           </tr>

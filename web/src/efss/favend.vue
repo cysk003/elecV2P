@@ -13,10 +13,10 @@
           <th class="elecTable_th elecTable_th--check" title="全选/全不选">
             <input type="checkbox" class="echeckbox" @change="favendCkall($event)">
           </th>
-          <th class="elecTable_th elecTable_th--name">{{ $t('name') }}</th>
-          <th class="elecTable_th elecTable_th--input">{{ $t('keyword') }}</th>
-          <th class="elecTable_th elecTable_th--input">{{ $t('type') }}</th>
-          <th class="elecTable_th minw480">{{ $t('target') }}</th>
+          <th class="elecTable_th elecTable_th--name" id="fav_th_name">{{ $t('name') }}</th>
+          <th class="elecTable_th elecTable_th--input" id="fav_th_keyword">{{ $t('keyword') }}</th>
+          <th class="elecTable_th elecTable_th--input" id="fav_th_type">{{ $t('type') }}</th>
+          <th class="elecTable_th minw480" id="fav_th_target">{{ $t('target') }}</th>
           <th class="elecTable_th elecTable_th--enable">{{ $t('enable') }}</th>
           <th class="elecTable_th elecTable_cell100">{{ $t('operate') }}</th>
         </tr>
@@ -29,19 +29,19 @@
             <input class="echeckbox" type="checkbox" :value="favend.key" v-model="favendCheck" />
           </td>
           <td class="elecTable_td">
-            <input class="elecTable_input" type="text" v-model.trim="favend.name" :data-key="favend.key">
+            <input class="elecTable_input" type="text" v-model.trim="favend.name" :data-key="favend.key" aria-labelledby="fav_th_name">
           </td>
           <td class="elecTable_td">
-            <input class="elecTable_input" type="text" v-model.trim="favend.key" :data-key="favend.key">
+            <input class="elecTable_input" type="text" v-model.trim="favend.key" :data-key="favend.key" aria-labelledby="fav_th_keyword">
           </td>
           <td class="elecTable_td">
-            <select v-model="favend.type" class="elecTable_select">
+            <select v-model="favend.type" class="elecTable_select" aria-labelledby="fav_th_type">
               <option value="favorite">{{ $t('fav_dir') }}</option>
               <option value="runjs">{{ $t('run_script') }}</option>
             </select>
           </td>
           <td class="elecTable_td">
-            <input type="text" v-model.trim="favend.target" class="elecTable_input" placeholder="目录地址 或 脚本名称 比如: logs 或 favend.js" :data-key="favend.key">
+            <input type="text" v-model.trim="favend.target" class="elecTable_input" placeholder="目录地址 或 脚本名称 比如: logs 或 favend.js" :data-key="favend.key" aria-labelledby="fav_th_target">
           </td>
           <td class="elecTable_td"><checkbox :oCheck="favend" /></td>
           <td class="elecTable_td elecTable_cell100">

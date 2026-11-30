@@ -17,14 +17,14 @@
     <div class="editor editor--inner">
       <div class="editor_title">
         <div class="eflex epos_rel">
-          <label class="store_label" title="请注意大小写">KEY：</label>
-          <input class="editor_input storekey_input" type="text" name="name" placeholder="NEWKEY" v-model.trim='edkey' @keyup.enter.exact="storeEdit(edkey)" @keydown.ctrl.delete.exact="storeDelete(edkey)">
+          <label class="store_label" for="store_key" title="请注意大小写">KEY：</label>
+          <input class="editor_input storekey_input" type="text" name="name" id="store_key" placeholder="NEWKEY" v-model.trim='edkey' @keyup.enter.exact="storeEdit(edkey)" @keydown.ctrl.delete.exact="storeDelete(edkey)">
           <button class="elecBtn elecBtn--del" v-show="edkey"
             @click.prevent.stop="storeDelete(edkey)">X</button>
         </div>
         <div class="eflex emargin" title="如不清楚就保持默认">
-          <label class="store_label">TYPE：</label>
-          <select class="elecTable_select w120" v-model="edvalue.type">
+          <label class="store_label" for="store_type">TYPE：</label>
+          <select class="elecTable_select w120" v-model="edvalue.type" id="store_type">
             <option selected="selected">string</option>
             <option>number</option>
             <option value="object">json</option>
@@ -33,19 +33,19 @@
           </select>
         </div>
         <div class="eflex">
-          <label class="minw100">{{ $t('belong') }}:</label>
-          <input class="editor_input storebelong_input" v-model.trim.lazy="edvalue.belong" type="text" name="name" placeholder="写入或调用该 store 常量的脚本（可省略）">
+          <label class="minw100" for="store_belong">{{ $t('belong') }}:</label>
+          <input class="editor_input storebelong_input" v-model.trim.lazy="edvalue.belong" type="text" name="name" id="store_belong" placeholder="写入或调用该 store 常量的脚本（可省略）">
         </div>
         <div class="storebelong eflex--wrap">
           <div class="eflex">
-            <label class="store_label">{{ $t('note') }}：</label>
-            <input class="editor_input storenote_input" v-model.trim.lazy="edvalue.note" type="text" name="name" placeholder="关于该 store 常量的一些说明（可省略）">
+            <label class="store_label" for="store_note">{{ $t('note') }}：</label>
+            <input class="editor_input storenote_input" v-model.trim.lazy="edvalue.note" type="text" name="name" id="store_note" placeholder="关于该 store 常量的一些说明（可省略）">
           </div>
           <span class="efont" v-show="edvalue.update" title="该 cookie 的最近更新时间">{{ $ta('last', 'update') }}: {{ edvalue.update }}</span>
           <button class="elecBtn elecBtn--h36" @click="viewBelong()">{{ $ta('check', 'belong', 'script') }}</button>
         </div>
       </div>
-      <textarea v-model='edvalue.value' @keydown.tab.exact.prevent.stop="$uApi.insertText('  ')" @keydown.ctrl.83.prevent.stop="storeSave()" class="editor_textarea" placeholder="the value of key"></textarea>
+      <textarea v-model='edvalue.value' @keydown.tab.exact.prevent.stop="$uApi.insertText('  ')" @keydown.ctrl.83.prevent.stop="storeSave()" class="editor_textarea" placeholder="the value of key" aria-label="store value"></textarea>
       <div class="eflex eflex--wrap w100">
         <button class="elecBtn elecBtn--store" @click="storeSave()" title="快捷键: ctrl+s">{{ $t('save') }}</button>
         <button class="elecBtn elecBtn--store folderbk" @click="storeImport()" title=".json 表示单个 Cookie, .zip 表示所有 Cookie">{{ $t('import') }}</button>

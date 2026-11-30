@@ -5,14 +5,14 @@
       <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
     </h2>
     <div class="eflex eflex--wrap">
-      <select class="elecTable_select w120 emargin--top" v-model="method">
+      <select class="elecTable_select w120 emargin--top" v-model="method" aria-label="Method">
         <option>GET</option>
         <option>PUT</option>
         <option>POST</option>
         <option>DELETE</option>
       </select>
-      <input class="elecTable_input eflex_grow1 wp50 emargin--d5em" v-model.lazy.trim="apiurl">
-      <select class="elecTable_select w220 emargin--top" v-model="mocktype">
+      <input class="elecTable_input eflex_grow1 wp50 emargin--d5em" v-model.lazy.trim="apiurl" aria-label="API URL">
+      <select class="elecTable_select w220 emargin--top" v-model="mocktype" aria-label="Mock type">
         <option value="fetch">from {{ $t('browser') }}</option>
         <option value="axios">from elecV2P</option>
       </select>
@@ -24,8 +24,8 @@
         <option>application/json</option>
         <option>application/x-www-form-urlencoded</option>
       </select>
-      <label class="mock_label emargin--left" title="headers more">{{ $t('more').toUpperCase() }}：</label>
-      <input class="elecTable_input eflex_grow1 wp50 emargin--top" v-model.lazy.trim="headermore" placeholder="{ Cookie: '123' }">
+      <label class="mock_label emargin--left" title="headers more" for="mock_headermore">{{ $t('more').toUpperCase() }}：</label>
+      <input class="elecTable_input eflex_grow1 wp50 emargin--top" v-model.lazy.trim="headermore" id="mock_headermore" placeholder="{ Cookie: '123' }">
     </div>
     <textarea class="editor_textarea editor_textarea--mini" v-model.lazy.trim="body" placeholder="request body. 网络请求体"></textarea>
     <div class="eflex">
@@ -33,8 +33,8 @@
       <button class="elecBtn elecBtn--stlong emargin--left" @click="jsnameshow=true">{{ $ta('make', 'script') }}</button>
     </div>
     <div class="mockjsname" v-if="jsnameshow">
-      <label class="mock_label">{{ $ta('script', 'name') }}：</label>
-      <input class="elecTable_input w220" v-model.lazy.trim="jsname" @keyup.enter="mockjs()">
+      <label class="mock_label" for="mock_jsname">{{ $ta('script', 'name') }}：</label>
+      <input class="elecTable_input w220" v-model.lazy.trim="jsname" id="mock_jsname" @keyup.enter="mockjs()">
       <button class="elecBtn emargin--d5em greenbk" @click="mockjs()">{{ $t('confirm') }}</button>
       <button class="elecBtn elecBtn--stop minw62" @click="jsnameshow=false">X</button>
     </div>

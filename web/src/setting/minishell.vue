@@ -12,7 +12,7 @@
     <ul class="shellsub" v-if="!bIsHide">
       <li class="eflex w100 shellsub_item" v-for="(process, cid) in subprocess" :key="cid">
         <span class="shellsub_command" :title="cid">{{ subCommandAlign(process.command + ' %') }}</span>
-        <input class="shellsub_input" type="text" v-model="process.subcommand"
+        <input class="shellsub_input" type="text" aria-label="subprocess command" v-model="process.subcommand"
           @keydown.enter.prevent.stop.exact="sendToSub(cid)"
           @keyup.up.prevent.stop.exact="hiupdownSub(cid, true)"
           @keyup.down.prevent.stop.exact="hiupdownSub(cid)"
@@ -21,7 +21,7 @@
       </li>
     </ul>
     <div class="shellcommand" v-if="!bIsHide" @click="autoScroll=true">
-      <textarea class="shellcommand_input" v-model="fullcommand"
+      <textarea class="shellcommand_input" aria-label="shell command" v-model="fullcommand"
         @keydown.enter.prevent.stop.exact="send"
         @keyup.up.prevent.stop.exact="hiupdown(true)"
         @keyup.down.prevent.stop.exact="hiupdown()"

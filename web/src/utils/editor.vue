@@ -23,8 +23,8 @@
           <input class="echeckbox" checked type="checkbox" name="showInvi" @change="showInvi($event)">
         </li>
         <li class="toolbar_item">
-          <label>{{ $t('tab_width') }}</label>
-          <select class="elecTable_select toolbar_select" @change="tabResize($event)">
+          <label for="ed_tabwidth">{{ $t('tab_width') }}</label>
+          <select class="elecTable_select toolbar_select" id="ed_tabwidth" @change="tabResize($event)">
             <option value="4">4 {{ $t('spaces') }}</option>
             <option value="2">2 {{ $t('spaces') }}</option>
           </select>

@@ -9,22 +9,22 @@
         </caption>
         <thead>
           <tr>
-            <th class="elecTable_th elecTable_th--name">{{ $t('match_method') }}</th>
-            <th class="elecTable_th">{{ $t('match_content') }}</th>
+            <th class="elecTable_th elecTable_th--name" id="cf_th_method">{{ $t('match_method') }}</th>
+            <th class="elecTable_th" id="cf_th_content">{{ $t('match_content') }}</th>
             <th class="elecTable_th minw62">{{ $t('operate') }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="{data, index} in lists" :key="'filter' + index">
             <td class="elecTable_td">
-              <select v-model="data[0]" class="elecTable_select">
+              <select v-model="data[0]" class="elecTable_select" aria-labelledby="cf_th_method">
                 <option>DOMAIN</option>
                 <option>DOMAIN-SUFFIX</option>
                 <option>IP-CIDR</option>
               </select>
             </td>
             <td class="elecTable_td">
-              <input v-model.trim="data[1]" class="elecTable_input">
+              <input v-model.trim="data[1]" class="elecTable_input" aria-labelledby="cf_th_content">
             </td>
             <td class="elecTable_td">
               <span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="$set(orglist[index], 'status', -1)" v-html="icon.delete"></span>

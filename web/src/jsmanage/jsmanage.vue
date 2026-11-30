@@ -12,7 +12,7 @@
         </h2>
         <div class="uploadjs" v-show="collapse.titlearrow">
           <div class="eflex w100 eflex--between">
-            <input class="elecTable_input wp80" type="text" placeholder="远程脚本链接 script url" v-model.trim="jsdownloadurl" @keyup.enter="jsDownload()">
+            <input class="elecTable_input wp80" type="text" placeholder="远程脚本链接 script url" aria-label="远程脚本链接 script url" v-model.trim="jsdownloadurl" @keyup.enter="jsDownload()">
             <button class="elecBtn wp19" @click="jsDownload()">{{ $ta('start', 'push') }}</button>
           </div>
           <div class="eflex eflex--between w100 emargin">

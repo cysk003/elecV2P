@@ -6,8 +6,8 @@
     </h2>
     <div class="ediv_content">
       <div class="mgselect">
-        <label class="elecTable_label mgselect_label">{{ $t('move_to_group') }}</label>
-        <select class="elecTable_select mgselect_choose" v-model="choose">
+        <label class="elecTable_label mgselect_label" for="mg_choose">{{ $t('move_to_group') }}</label>
+        <select class="elecTable_select mgselect_choose" v-model="choose" id="mg_choose">
           <option value="new">{{ $t('new_group') }}</option>
           <option value="none">{{ $t('no_group') }}</option>
           <option v-for="(value, key) in gpoptions" :key="key" :value="key">{{ value }}</option>
