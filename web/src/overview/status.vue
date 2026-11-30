@@ -1,8 +1,8 @@
 <template>
   <div class="status">
     <div class="title title--radius" :class="{ trasbk: boffline }">
-      <span class="title_main mleft30 cursor" @click.prevent.self="cinfo_show=!cinfo_show">{{ $t('con_clients') }}: {{ clients }}</span>
-      <span @click="ovUpdate()" class="icon cursor title_sync" title="刷新当前页面数据" v-html="icon.sync"></span>
+      <span class="title_main mleft30 cursor" role="button" tabindex="0" :aria-expanded="cinfo_show" @click.prevent.self="cinfo_show=!cinfo_show">{{ $t('con_clients') }}: {{ clients }}</span>
+      <span @click="ovUpdate()" class="icon cursor title_sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" title="刷新当前页面数据" v-html="icon.sync"></span>
     </div>
     <div class="cinfo" v-show="cinfo_show">
       <div v-for="(client, id) in clientsitem" :key="id" class="cinfo_item border_top1" :class="{ greenbk: id === $wsrecv.id }" :title="(id === $wsrecv.id ? '当前客户端 ' : '其他客户端 ') + id">{{ client }}</div>
@@ -18,7 +18,7 @@
       </div>
     </div>
     <div class="memorystatus">
-      <h4 class="status_title">elecV2P {{ $t('memoryusage') }}<span class="status_toggle" @click="statusSendToggle()" :title="statussendflag ? '暂停更新' : '保持传输'" v-html="statussendflag ? icon.stop : icon.plays"></span></h4>
+      <h4 class="status_title">elecV2P {{ $t('memoryusage') }}<span class="status_toggle" role="button" tabindex="0" :aria-label="statussendflag ? '暂停更新' : '保持传输'" @click="statusSendToggle()" :title="statussendflag ? '暂停更新' : '保持传输'" v-html="statussendflag ? icon.stop : icon.plays"></span></h4>
       <div class="status_memoryusage">
         <span v-for="(value, key) in memoryusage" :key="key" class="status_item">{{ key }}: {{ value }}</span>
       </div>
@@ -26,7 +26,7 @@
     <div class="jsrunstatus" v-if="jsruntotal">
       <h4 class="status_title">{{ $t('jsruntimes') }} - {{ jsruntotal }}</h4>
       <div class="status_jsdetail" @click.prevent="logGate($event)">
-        <span class="status_item cursor" v-for="(value, key) in jsrundetail" :key="key" data-method="open" :data-param="key">{{ key }}: {{ value }}</span>
+        <span class="status_item cursor" v-for="(value, key) in jsrundetail" :key="key" role="button" tabindex="0" data-method="open" :data-param="key">{{ key }}: {{ value }}</span>
       </div>
     </div>
   </div>

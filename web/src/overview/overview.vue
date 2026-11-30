@@ -6,24 +6,24 @@
         <a class="overview_item overview_item--big" href="./logs/" :target="isPwa ? '_self' : 'elecV2PLOGS'">{{ $t('logs_of_script') }}</a>
         <a class="overview_item overview_item--big" href="./efss/" :target="isPwa ? '_self' : 'elecV2PEFSS'">{{ $t('efss_file_manage') }}</a>
         <div class="overview_item overview_item--big" :class="{ 'overview_item--disable': !anyproxy.enable }" title="双击打开/关闭（代理端口不是网页，不能直接访问）">
-          <span class="overview_btn" v-show="eopbtn.open" @click="eproxyToggle('open')">{{ $t('open') }}</span>
-          <span @click="eproxyBtn()" @dblclick="eproxyToggle()">ANYPROXY {{ $t('port') }}: {{ anyproxy.port }}</span>
-          <span class="overview_btn overview_btn--close" v-show="eopbtn.close" @click="eproxyToggle('close')">{{ $t('close') }}</span>
+          <span class="overview_btn" v-show="eopbtn.open" role="button" tabindex="0" :aria-label="$t('open') + ' ANYPROXY'" @click="eproxyToggle('open')">{{ $t('open') }}</span>
+          <span role="button" tabindex="0" :aria-label="'ANYPROXY ' + $t('port') + ': ' + anyproxy.port" @click="eproxyBtn()" @keyup.enter="eproxyBtn()">ANYPROXY {{ $t('port') }}: {{ anyproxy.port }}</span>
+          <span class="overview_btn overview_btn--close" v-show="eopbtn.close" role="button" tabindex="0" :aria-label="$t('close') + ' ANYPROXY'" @click="eproxyToggle('close')">{{ $t('close') }}</span>
         </div>
-        <div class="overview_item overview_item--big" :class="{ 'overview_item--disable': !anyproxy.enable }" @click="webifOpen()">ANYPROXY {{ $t('logs') }}: {{ anyproxy.webPort }}</div>
+        <div class="overview_item overview_item--big" :class="{ 'overview_item--disable': !anyproxy.enable }" role="button" tabindex="0" :aria-label="'ANYPROXY ' + $t('logs') + ': ' + anyproxy.webPort" @click="webifOpen()">ANYPROXY {{ $t('logs') }}: {{ anyproxy.webPort }}</div>
       </div>
       <div class="overview_rules" title="该部分数据在每次刷新页面时更新">
-        <span class="overview_item" data-method="nav" data-panel="rules" :class="{ 'overview_item--disable': !enablelist.rule }">RULES: {{ ruleslen }}</span>
-        <span class="overview_item" data-method="nav" data-panel="rewrite" :class="{ 'overview_item--disable': !enablelist.rewrite }">REWRITE: {{ rewriteslen }}</span>
-        <span class="overview_item" data-method="nav" data-panel="task">TASKS: {{ taskstatus }}</span>
-        <span class="overview_item" data-method="nav" data-panel="jsmanage">SCRIPTS: {{ jslistslen }}</span>
-        <span class="overview_item" data-method="nav" data-panel="mitm" :class="{ 'overview_item--disable': !enablelist.mitmhost }">MITM HOST: {{ mitmhostlen }}</span>
+        <span class="overview_item" role="button" tabindex="0" :aria-disabled="!enablelist.rule" data-method="nav" data-panel="rules" :class="{ 'overview_item--disable': !enablelist.rule }">RULES: {{ ruleslen }}</span>
+        <span class="overview_item" role="button" tabindex="0" :aria-disabled="!enablelist.rewrite" data-method="nav" data-panel="rewrite" :class="{ 'overview_item--disable': !enablelist.rewrite }">REWRITE: {{ rewriteslen }}</span>
+        <span class="overview_item" role="button" tabindex="0" data-method="nav" data-panel="task">TASKS: {{ taskstatus }}</span>
+        <span class="overview_item" role="button" tabindex="0" data-method="nav" data-panel="jsmanage">SCRIPTS: {{ jslistslen }}</span>
+        <span class="overview_item" role="button" tabindex="0" :aria-disabled="!enablelist.mitmhost" data-method="nav" data-panel="mitm" :class="{ 'overview_item--disable': !enablelist.mitmhost }">MITM HOST: {{ mitmhostlen }}</span>
       </div></div>
       <status :sysinfo="sysinfo" @ovInit="ovInit();eappfresh=!eappfresh;" />
       <eapp :fresh="eappfresh" />
     </main>
     <footer class="footer">
-      <span class="cursor" :class="{ newversion }" @click="showUplog()" title="当前后台版本号，点击获取更新日志">{{ $t('version') }}: {{ version }}</span>
+      <span class="cursor" :class="{ newversion }" role="button" tabindex="0" :aria-label="$t('version') + ': ' + version + ' ' + $t('a11y_show_value')" @click="showUplog()" title="当前后台版本号，点击获取更新日志">{{ $t('version') }}: {{ version }}</span>
       <span @mouseover="runHour">{{ $t('startat') }}: {{ start }}</span>
     </footer>
   </section>

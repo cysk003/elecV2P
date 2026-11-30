@@ -12,7 +12,7 @@
           @error="epLogoErr(idx, $event)"
           :class="{ shake: bEdit, 'shake--alt': idx % 2 }" />
         <span class="eapp_name" :title="app.name">{{ app.name }}</span>
-        <span class="eapp_delete" :class="{ hide: !bEdit }" @click.prevent="epMove(idx)">X</span>
+        <span class="eapp_delete" :class="{ hide: !bEdit }" role="button" tabindex="0" :aria-label="$t('delete')" @click.prevent="epMove(idx)">X</span>
       </div>
       <div class="eapp_item eapp_item--edit">
         <div class="eapp_edit_row">
@@ -183,7 +183,7 @@ export default {
           style: {
             content: 'padding: 0; height: 100%;'
           },
-          content: `<div style="display:flex;flex-direction:column;height:100%;"><div style="padding:8px;background:var(--secd-bk);border-bottom:1px solid var(--tras-bk);display:flex;align-items:center;justify-content:center;font-size:14px;"><span data-method="urlClick" style="cursor:pointer;word-break:break-all;text-decoration:underline;">${this.$uStr.escapeHtml(app.target)}</span></div><iframe src="${this.$uStr.escapeHtml(app.target)}" style="flex:1;width:100%;border:0;background:#fff;"></iframe></div>`,
+          content: `<div style="display:flex;flex-direction:column;height:100%;"><div style="padding:8px;background:var(--secd-bk);border-bottom:1px solid var(--tras-bk);display:flex;align-items:center;justify-content:center;font-size:14px;"><span data-method="urlClick" role="button" tabindex="0" aria-label="${this.$uStr.escapeHtml(app.target)}" style="cursor:pointer;word-break:break-all;text-decoration:underline;">${this.$uStr.escapeHtml(app.target)}</span></div><iframe src="${this.$uStr.escapeHtml(app.target)}" style="flex:1;width:100%;border:0;background:#fff;"></iframe></div>`,
           methods: {
             urlClick() {
               if (confirm('即将打开网址 ' + app.target)) {

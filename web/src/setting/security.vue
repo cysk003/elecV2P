@@ -5,7 +5,7 @@
         <span title="仅对 webUI 端口有效">{{ $ta('security', 'access', 'setting_of') }}</span>
         <input v-model="config.enable" type="checkbox" name="status" class="echeckbox emargin" title="是否开启安全访问">
       </div>
-      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }"></span>
+      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
     </h4>
     <div v-show="!collapse && config.enable" class="w100">
       <div class="radius_bs border emargin"><div class="setting setting--inline">
@@ -49,7 +49,7 @@
           <div class="settoken" v-for="(token, hash) in config.tokens" v-key="hash" :class="{ 'settoken--disabled': !token.enable }">
             <div class="eflex w460 minw320 emargin">
               <input class="elecTable_input h36" v-model="token.token" placeholder="临时访问 token">
-              <span class="icon--op h36" @click="token.token=$uStr.UUID()" v-html="icon.sync"></span>
+              <span class="icon--op h36" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" @click="token.token=$uStr.UUID()" v-html="icon.sync"></span>
             </div>
             <input class="elecTable_input w360 minw320 emargin h36" v-model="token.path" placeholder="允许路径，比如 ^/efss（留空：不限制">
             <input class="elecTable_input w360 minw320 emargin h36" v-model="token.method" placeholder="允许方法，比如 GET（留空：不限制">
@@ -57,7 +57,7 @@
             <span class="minw100" title="已授权访问次数">{{ token.times }}</span>
             <div class="eflex emargin">
               <checkbox :oCheck="token" />
-              <span class="icon--op h36" @click="$delete(config.tokens, hash)" v-html="icon.delete" :title="hash"></span>
+              <span class="icon--op h36" role="button" tabindex="0" :aria-label="$t('delete')" @click="$delete(config.tokens, hash)" v-html="icon.delete" :title="hash"></span>
             </div>
           </div>
         </div>

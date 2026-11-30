@@ -2,7 +2,7 @@
   <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse }" @keydown.ctrl.83.prevent.stop="eAxiosSave()">
     <h4 class="setting_title">
       <span class="title_main">{{ $ta('web', 'request', 'setting_of') }}</span>
-      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }"></span>
+      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
     </h4>
     <div class="w100" v-show="!collapse"><div class="setting setting--inline">
       <div>
@@ -43,15 +43,15 @@
               <input v-model.trim="ua.header" placeholder="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/85.0.4183.83 Safari/537.36" class="elecTable_input">
             </td>
             <td class="elecTable_td">
-              <span class='icon--op' @click='uaDelete(key)' v-html="icon.delete" />
+              <span class='icon--op' role="button" tabindex="0" :aria-label="$t('delete')" @click='uaDelete(key)' v-html="icon.delete" />
             </td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <td colspan="3" class="elecTable_td padding0">
-              <span class="elecTable_addbtn" @click="uaAdd()">{{ $t('add') }} UA</span>
-              <span class="elecTable_addbtn" @click="uaSave()">{{ $ta('save', 'current', 'list') }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" @click="uaAdd()">{{ $t('add') }} UA</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" @click="uaSave()">{{ $ta('save', 'current', 'list') }}</span>
             </td>
           </tr>
         </tfoot>

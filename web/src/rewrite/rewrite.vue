@@ -9,7 +9,7 @@
             <checkbox :oCheck="rewriteble" />
           </div>
           <span title="重写/修改某个网络请求的部分数据">REWRITE {{ $t('list') }} - {{ rewritestatus }}</span>
-          <span @click="reInit()" class="icon icon_caption--sync" :title="$ta('refresh', 'current', 'list')" v-html="icon.sync"></span>
+          <span @click="reInit()" class="icon icon_caption--sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" :title="$ta('refresh', 'current', 'list')" v-html="icon.sync"></span>
         </caption>
         <thead>
           <tr>
@@ -37,15 +37,15 @@
             <td class="elecTable_td"><input type="text" v-model.trim="rewrite.target" class="elecTable_input"></td>
             <td class="elecTable_td"><input type="text" v-model.trim="rewrite.note" class="elecTable_input" placeholder="备注信息（可省略"></td>
             <td class="elecTable_td"><checkbox :oCheck="rewrite" /></td>
-            <td class="elecTable_td"><span class="icon--op" @click="rewriteDel(index)" v-html="icon.delete"></span></td>
+            <td class="elecTable_td"><span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="rewriteDel(index)" v-html="icon.delete"></span></td>
           </tr>
           <tr>
             <td colspan="7" class="center border_top1">
-              <span v-show="rewriteCheck.length" class="elecTable_addbtn elecTable_addbtn--clear" @click="rewriteDel(rewriteCheck)">{{ $ta('delete', 'checked', 'rule') }} {{ rewriteCheck.length }}</span>
-              <span class="elecTable_addbtn" data-method="newRewrite">{{ $ta('add', 'rewrite', 'rule') }}</span>
-              <span class="elecTable_addbtn folderbk" @click="rewriteImport()" title="导入备份文件将会覆盖当前所有规则（包括订阅）">{{ $ta('import', 'backup', 'file') }}</span>
-              <span class="elecTable_addbtn" data-method="exportRewrite" title="备份包含订阅在内的当前所有规则">{{ $ta('backup', 'current', 'list') }}</span>
-              <span v-show="rewriteCheck.length" class="elecTable_addbtn elecTable_addbtn--uncheck" @click="rewriteCheck=[]">{{ $ta('cancel', 'checked', 'rule') }} {{ rewriteCheck.length }}</span>
+              <span v-show="rewriteCheck.length" class="elecTable_addbtn elecTable_addbtn--clear" role="button" tabindex="0" @click="rewriteDel(rewriteCheck)">{{ $ta('delete', 'checked', 'rule') }} {{ rewriteCheck.length }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" data-method="newRewrite">{{ $ta('add', 'rewrite', 'rule') }}</span>
+              <span class="elecTable_addbtn folderbk" role="button" tabindex="0" @click="rewriteImport()" title="导入备份文件将会覆盖当前所有规则（包括订阅）">{{ $ta('import', 'backup', 'file') }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" data-method="exportRewrite" title="备份包含订阅在内的当前所有规则">{{ $ta('backup', 'current', 'list') }}</span>
+              <span v-show="rewriteCheck.length" class="elecTable_addbtn elecTable_addbtn--uncheck" role="button" tabindex="0" @click="rewriteCheck=[]">{{ $ta('cancel', 'checked', 'rule') }} {{ rewriteCheck.length }}</span>
             </td>
           </tr>
         </tbody>
@@ -66,9 +66,9 @@
             </td>
             <td class="elecTable_td" title="启用/禁用该订阅下的所有规则"><checkbox :oCheck="subr" /></td>
             <td class="elecTable_td">
-              <span class="icon--op" v-if="!subr.resource || rewritesubChecked.indexOf(subuid)!==-1" @click="rewritesubOp(subuid, 'delete')" v-html="icon.delete"></span>
-              <span class="icon--op" v-else-if="subr.collapse" @click="rewritesubOp(subuid, 'collapse')" v-html="icon.downcircle"></span>
-              <span class="icon--op" v-else @click="rewritesubOp(subuid, 'collapse')" v-html="icon.upcircle"></span>
+              <span class="icon--op" v-if="!subr.resource || rewritesubChecked.indexOf(subuid)!==-1" role="button" tabindex="0" :aria-label="$t('delete')" @click="rewritesubOp(subuid, 'delete')" v-html="icon.delete"></span>
+              <span class="icon--op" v-else-if="subr.collapse" role="button" tabindex="0" :aria-label="$t('a11y_fold')" @click="rewritesubOp(subuid, 'collapse')" v-html="icon.downcircle"></span>
+              <span class="icon--op" v-else role="button" tabindex="0" :aria-label="$t('a11y_unfold')" @click="rewritesubOp(subuid, 'collapse')" v-html="icon.upcircle"></span>
             </td>
           </tr>
           <tr v-for="(rewrite, index) in rewritesublist[subuid]" :class="{ 'elecTable_tr--disabled': !rewrite.enable, 'elecTable_tr--selected': rewriteChecked[subuid + '|' + index] }">
@@ -83,15 +83,15 @@
             <td class="elecTable_td"><input type="text" v-model.trim="rewrite.target" class="elecTable_input"></td>
             <td class="elecTable_td"><input type="text" v-model.trim="rewrite.note" class="elecTable_input" placeholder="备注信息（可省略"></td>
             <td class="elecTable_td"><checkbox :oCheck="rewrite" /></td>
-            <td class="elecTable_td"><span class="icon--op" @click="rewriteDel(subuid + '|' + index)" v-html="icon.delete"></span></td>
+            <td class="elecTable_td"><span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="rewriteDel(subuid + '|' + index)" v-html="icon.delete"></span></td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <td colspan="7" class="center border_top1">
-              <span v-show="rewriteCheck.length" class="elecTable_addbtn trasbk" data-method="disOrEn" data-parm="enable">{{ $ta('enable_short', '/', 'disable_short', 'checked', 'rule') }}</span>
-              <span class="elecTable_addbtn" data-method="newSub">{{ $ta('add', 'rewrite', 'sub') }}</span>
-              <span v-show="rewriteCheck.length" class="elecTable_addbtn greenbk" data-method="exportRewrite" data-parm="checked">{{ $ta('export', 'as', 'sub') }}</span>
+              <span v-show="rewriteCheck.length" class="elecTable_addbtn trasbk" role="button" tabindex="0" data-method="disOrEn" data-parm="enable">{{ $ta('enable_short', '/', 'disable_short', 'checked', 'rule') }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" data-method="newSub">{{ $ta('add', 'rewrite', 'sub') }}</span>
+              <span v-show="rewriteCheck.length" class="elecTable_addbtn greenbk" role="button" tabindex="0" data-method="exportRewrite" data-parm="checked">{{ $ta('export', 'as', 'sub') }}</span>
             </td>
           </tr>
         </tfoot>
@@ -384,12 +384,12 @@ export default {
         data.list = data.rewrite   // 旧订阅格式转换
       }
         if (data && data.list && data.list.length) {
-        let cftext = `<div class="emargin title_inline">${ data.note || this.$t('no_note') }</div><div class="eflex eflex--center emargin w100"><label class="w220 cursor" data-method="nav" data-panel="rewrite">${this.$t('rewrite')} ${data.list.length}</label><button class="elecBtn elecBtn--h32 greenbk" data-method="rewriteAdd">${this.$t('update')}</button></div>`
+        let cftext = `<div class="emargin title_inline">${ data.note || this.$t('no_note') }</div><div class="eflex eflex--center emargin w100"><label class="w220 cursor" role="button" tabindex="0" data-method="nav" data-panel="rewrite">${this.$t('rewrite')} ${data.list.length}</label><button type="button" class="elecBtn elecBtn--h32 greenbk" data-method="rewriteAdd">${this.$t('update')}</button></div>`
         if (data.mitmhost && data.mitmhost.length) {
-          cftext += `<div class="eflex eflex--center emargin w100"><label class="w220 cursor" data-method="nav" data-panel="mitm">MITM ${data.mitmhost.length}</label><button class="elecBtn elecBtn--h32 greenbk" data-method="hostAdd">${this.$t('add')}</button></div>`
+          cftext += `<div class="eflex eflex--center emargin w100"><label class="w220 cursor" role="button" tabindex="0" data-method="nav" data-panel="mitm">MITM ${data.mitmhost.length}</label><button type="button" class="elecBtn elecBtn--h32 greenbk" data-method="hostAdd">${this.$t('add')}</button></div>`
         }
         if (data.task && data.task.list) {
-          cftext += `<div class="eflex eflex--center emargin w100"><label class="w220 cursor" data-method="nav" data-panel="task">${this.$t('task')} ${data.task.list.length}</label><button class="elecBtn elecBtn--h32 greenbk" data-method="taskAdd">${this.$t('add')}</button></div>`
+          cftext += `<div class="eflex eflex--center emargin w100"><label class="w220 cursor" role="button" tabindex="0" data-method="nav" data-panel="task">${this.$t('task')} ${data.task.list.length}</label><button type="button" class="elecBtn elecBtn--h32 greenbk" data-method="taskAdd">${this.$t('add')}</button></div>`
         }
         cftext += `<div class="emargin border_top1">${this.$t('author')}: ${ data.author || this.$t('unknown') }  ${this.$t('update')}: ${ data.resource || this.$t('unknown') }</div>`
         let rAxios = this.$axios, rMessage = this.$message, rewritesub = this.rewritesub, $t = this.$t

@@ -1,5 +1,5 @@
 <template>
-  <section class="section app-root" @click="edelegate($event)">
+  <section class="section app-root" @click="edelegate($event)" @keydown="ekey($event)">
     <hold /> <message /> <evui />
     <aside class="sider" :class="{ 'sider--collapsed': collapsed, 'sider--mobile': sidermobile }">
       <div class="sider_main">
@@ -9,24 +9,26 @@
             <span class="logo_name">{{ logo_name }}</span>
           </a>
         </div>
-        <ul class="menu">
-          <li v-for="(item, key) in navlist" class="menu_item" :class="{ 'menu_item--selected':currentpanel==key }" @click="nav(key)" :key="key">
-            <span class="icon" v-html="icon[key]"></span>
+        <ul class="menu" role="menu" :aria-label="$t('a11y_nav_menu')">
+          <li v-for="(item, key) in navlist" class="menu_item" :class="{ 'menu_item--selected':currentpanel==key }" @click="nav(key)" :key="key" role="menuitem" tabindex="0" :aria-current="currentpanel==key ? 'page' : null" :aria-label="item.name || $t('nav_' + key)">
+            <span class="icon" v-html="icon[key]" aria-hidden="true"></span>
             <span class="menu_text fadein">{{ item.name || $t('nav_' + key) }}</span>
           </li>
         </ul>
       </div>
-      <div class="sider_trigger sider_trigger--mini" :class="{ 'sider_trigger--collapsed': collapsed }" @click="collapsed=!collapsed">
-        <span>{{ collapsed ? '>' : '<' }}</span>
+      <div class="sider_trigger sider_trigger--mini" :class="{ 'sider_trigger--collapsed': collapsed }" role="button" tabindex="0" :aria-expanded="!collapsed" :aria-label="collapsed ? $t('a11y_expand_sidebar') : $t('a11y_collapse_sidebar')" @click="collapsed=!collapsed">
+        <span aria-hidden="true">{{ collapsed ? '>' : '<' }}</span>
+        <span class="ev-sr-only">{{ collapsed ? $t('a11y_expand_sidebar') : $t('a11y_collapse_sidebar') }}</span>
       </div>
-      <div class="sider_trigger sider_trigger--mobile" @click="sidermobile=!sidermobile">
-        <span>{{ sidermobile ? '☰' : 'X' }}</span>
+      <div class="sider_trigger sider_trigger--mobile" role="button" tabindex="0" :aria-expanded="!sidermobile" :aria-label="sidermobile ? $t('a11y_show_menu') : $t('a11y_hide_menu')" @click="sidermobile=!sidermobile">
+        <span aria-hidden="true">{{ sidermobile ? '☰' : 'X' }}</span>
+        <span class="ev-sr-only">{{ sidermobile ? $t('a11y_show_menu') : $t('a11y_hide_menu') }}</span>
       </div>
     </aside>
     <keep-alive>
       <component :is="currentpanel" @menunav="menunav" @theme="themeApply" />
     </keep-alive>
-    <div class="pi-efh-btn" v-if="piEfhShow" @click="openPiEfh" @contextmenu.prevent="hidePiEfh" title="点击打开 Pi-Agent 界面，拖拽可移动按钮位置，右键关闭" @mousedown="dragStart($event)" @touchstart="dragStart($event)"><svg class="pi-efh-icon" viewBox="0 0 470 470" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M0 0H352.07V234.71H234.71V352.07H117.36V469.43H0V0ZM117.36 117.36V234.71H234.71V117.36H117.36Z"></path><path fill="currentColor" d="M352.07 234.71H469.43V469.43H352.07V234.71Z"></path></svg></div>
+    <div class="pi-efh-btn" v-if="piEfhShow" role="button" tabindex="0" :aria-label="$t('a11y_open_pi_agent')" @click="openPiEfh" @contextmenu.prevent="hidePiEfh" title="点击打开 Pi-Agent 界面，拖拽可移动按钮位置，右键关闭" @mousedown="dragStart($event)" @touchstart="dragStart($event)"><svg class="pi-efh-icon" viewBox="0 0 470 470" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M0 0H352.07V234.71H234.71V352.07H117.36V469.43H0V0ZM117.36 117.36V234.71H234.71V117.36H117.36Z"></path><path fill="currentColor" d="M352.07 234.71H469.43V469.43H352.07V234.71Z"></path></svg></div>
   </section>
 </template>
 
@@ -180,6 +182,17 @@ export default {
       if (!this.sidermobile) {
         this.sidermobile = true;
       }
+    },
+    ekey(event){
+      // a11y: 让 role="button" 的非原生元素支持 Enter/Space 激活（等价于点击）
+      const target = event.target
+      const el = target && target.closest ? target.closest('[role="button"]') : null
+      if (!el) return
+      if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return
+      if (el.getAttribute('aria-disabled') === 'true') return
+      // Space 默认会滚动页面，Enter 无副作用，此处统一阻止以保证行为一致
+      event.preventDefault()
+      el.click()
     },
     edelegate(event){
       switch (event.target.dataset.method) {

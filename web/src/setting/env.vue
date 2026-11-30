@@ -2,7 +2,7 @@
   <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse }" @keydown.ctrl.83.prevent.stop="envSave()">
     <h4 class="setting_title">
       <span class="title_main">环境变量相关设置</span>
-      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }"></span>
+      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
     </h4>
     <div v-show="!collapse" class="w100">
       <div class="eflex w100 emargin">
@@ -12,7 +12,7 @@
       <div class="eflex w100 emargin" v-for="(envk, idx) in config.other" :key="idx">
         <input class="elecTable_input minw160" type="text" v-model.trim="envk[0]" placeholder="变量名称">
         <textarea class="editor_textarea editor_textarea--oneline emargin--left" v-model.trim="envk[1]" placeholder="变量对应值"></textarea>
-        <span class="icon--op" @click="$delete(config.other, idx)" v-html="icon.delete"></span>
+        <span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="$delete(config.other, idx)" v-html="icon.delete"></span>
       </div>
     </div>
     <div class="eflex w100" v-show="!collapse">

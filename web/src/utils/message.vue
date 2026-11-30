@@ -1,9 +1,9 @@
 <template>
   <div class="message">
-    <div class="message_item" v-for="(item, mid) in msgs" :key="mid" :style="{ 'textAlign': item.align }">
-      <span class="message_type icon" v-html="icon[item.type]"></span>
-      <span class="message_text" :class="{ cursor: item.url }" @click="$uApi.open(item.url)" :title="item.url">{{ item.text }}</span>
-      <span class="message_remove" @click="msgRemove(mid)">X</span>
+    <div class="message_item" v-for="(item, mid) in msgs" :key="mid" :style="{ 'textAlign': item.align }" role="alert" aria-live="polite">
+      <span class="message_type icon" v-html="icon[item.type]" aria-hidden="true"></span>
+      <span class="message_text" :class="{ cursor: item.url }" :role="item.url ? 'button' : null" :tabindex="item.url ? 0 : null" :aria-label="item.url ? $t('a11y_show_value') : null" @click="$uApi.open(item.url)" :title="item.url">{{ item.text }}</span>
+      <span class="message_remove" role="button" tabindex="0" :aria-label="$t('close')" @click="msgRemove(mid)">X</span>
     </div>
   </div>
 </template>
@@ -232,5 +232,14 @@ export default {
 
 .message_remove:hover {
   opacity: 1;
+}
+
+.message_remove:focus {
+  opacity: 1;
+}
+
+.message_text:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 </style>

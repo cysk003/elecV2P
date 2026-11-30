@@ -6,9 +6,9 @@
     @dragend="dragEnd($event)"
   >
     <div class="title title--editview">
-      <span class="title_close" @click.prevent="previewClose()">X</span>
+      <span class="title_close" role="button" tabindex="0" :aria-label="$t('a11y_close_window')" @click.prevent="previewClose()">X</span>
       <span class="title_main" @dblclick.prevent="previewCollapse()">{{ preview.name }}</span>
-      <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" @click.prevent="previewCollapse()"></span>
+      <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click.prevent="previewCollapse()"></span>
     </div>
     <div class="preview_toolbar">
       <ul class="preview_menu eflex eflex--wrap">
@@ -41,16 +41,16 @@
       </div>
       <div class="preview_list" v-show="listshow">
         <ul class="preview_listul">
-          <li v-for="name in preview.list" class="preview_listli" :class="{ greenbk: name === preview.name }" :key="name" @click="preview.name=name">{{name}}</li>
+          <li v-for="name in preview.list" class="preview_listli" :class="{ greenbk: name === preview.name }" :key="name" role="button" tabindex="0" :aria-current="name === preview.name" @click="preview.name=name">{{name}}</li>
         </ul>
       </div>
       <div class="precontrol">
         <div class="precontrol_menu">
-          <span class="precontrol_item" @click="listshow=!listshow" title="查看同类型文件列表">☰</span>
-          <span class="precontrol_item" @click="playNext(-1)" title="上一项">⏮</span>
-          <span class="precontrol_item" :class="{ 'precontrol_item--active': autonext }" @click="playMode(1)" title="连续播放">🔁</span>
-          <span class="precontrol_item" :class="{ 'precontrol_item--active': randnext }" @click="playMode(2)" title="随机播放">🔀</span>
-          <span class="precontrol_item" @click="playNext(1)" title="下一项">⏭</span>
+          <span class="precontrol_item" role="button" tabindex="0" :aria-expanded="listshow" :aria-label="$t('a11y_file_list')" @click="listshow=!listshow" title="查看同类型文件列表">☰</span>
+          <span class="precontrol_item" role="button" tabindex="0" :aria-label="$t('a11y_prev_file')" @click="playNext(-1)" title="上一项">⏮</span>
+          <span class="precontrol_item" :class="{ 'precontrol_item--active': autonext }" role="button" tabindex="0" :aria-pressed="autonext" :aria-label="$t('a11y_autoplay')" @click="playMode(1)" title="连续播放">🔁</span>
+          <span class="precontrol_item" :class="{ 'precontrol_item--active': randnext }" role="button" tabindex="0" :aria-pressed="randnext" :aria-label="$t('a11y_shuffle')" @click="playMode(2)" title="随机播放">🔀</span>
+          <span class="precontrol_item" role="button" tabindex="0" :aria-label="$t('a11y_next_file')" @click="playNext(1)" title="下一项">⏭</span>
         </div>
       </div>
     </div>

@@ -44,7 +44,7 @@
         <label class="setting_label" title="服务器访问 token(非常重要)">WEBHOOK TOKEN：</label>
         <div class="incon">
           <input v-model.trim="wbrtoken" name="wbrtoken" class="setting_input incon_input">
-          <span @click="wbrtoken=$uStr.UUID()" class="icon cursor incon_icon" v-html="icon.sync"></span>
+          <span @click="wbrtoken=$uStr.UUID()" class="icon cursor incon_icon" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" v-html="icon.sync"></span>
         </div>
         <button @click="wbrtokenSave()" class="elecBtn">{{ $t('save') }}</button>
         </div>
@@ -62,9 +62,9 @@
         <h4 class="setting_title">
           <div class="title_main">
             <a href="https://github.com/elecV2/elecV2P-dei/tree/master/docs/07-feed&notify.md" target="elecV2PDoc" class="cursor--help main_fc">{{ $ta('notify', 'setting_of') }}</a>
-            <span class="mleft30 cursor" @click="feedTest()" title="点击进行测试(先保存)" v-html="icon.plays"></span>
+            <span class="mleft30 cursor" role="button" tabindex="0" :aria-label="$t('test')" @click="feedTest()" title="点击进行测试(先保存)" v-html="icon.plays"></span>
           </div>
-          <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.notify }" @click="collapse.notify=!collapse.notify"></span>
+          <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.notify }" role="button" tabindex="0" :aria-expanded="!collapse.notify" :aria-label="collapse.notify ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click="collapse.notify=!collapse.notify"></span>
         </h4>
         <div class="setting--notify">
           <label class="setting_label">
@@ -121,7 +121,7 @@
       <div class="setting" :class="{ 'setting--collapsed': collapse.other }" @keydown.ctrl.83.prevent.stop="mergeSave()">
         <h4 class="setting_title">
           <span class="title_main">{{ $ta('default', 'notify', 'setting_of') }}</span>
-          <span class="title_collapse" @click="collapse.other=!collapse.other" :class="{ 'title_collapse--collapsed': collapse.other }"></span>
+          <span class="title_collapse" @click="collapse.other=!collapse.other" :class="{ 'title_collapse--collapsed': collapse.other }" role="button" tabindex="0" :aria-expanded="!collapse.other" :aria-label="collapse.other ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
         </h4>
         <div class="setting setting--other">
           <div class="eflex eflex--wrap w100">
@@ -143,7 +143,7 @@
               </div>
               <div>
                 <label class="setting_label">合并逻辑：</label>
-                <span class="setting_andor" @click="CONFIG_FEED.merge.andor=!CONFIG_FEED.merge.andor">{{  CONFIG_FEED.merge.andor ? 'AND' : 'OR' }}</span>
+                <span class="setting_andor" role="button" tabindex="0" @click="CONFIG_FEED.merge.andor=!CONFIG_FEED.merge.andor">{{  CONFIG_FEED.merge.andor ? 'AND' : 'OR' }}</span>
               </div>
               <div>
                 <label class="setting_label">合并条数：</label>
@@ -158,7 +158,7 @@
       <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse.runjs }" @keydown.ctrl.83.prevent.stop="runjsSave()">
         <h4 class="setting_title">
           <span class="title_main">{{ $ta('script', 'run', 'setting_of') }}</span>
-          <span class="title_collapse" @click="collapse.runjs=!collapse.runjs" :class="{ 'title_collapse--collapsed': collapse.runjs }"></span>
+          <span class="title_collapse" @click="collapse.runjs=!collapse.runjs" :class="{ 'title_collapse--collapsed': collapse.runjs }" role="button" tabindex="0" :aria-expanded="!collapse.runjs" :aria-label="collapse.runjs ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
         </h4>
         <div class="setting--other"><div class="eflex eflex--wrap w100">
           <div>
@@ -206,7 +206,7 @@
       <div :class="{ 'setting--collapsed': collapse.init }" class="setting setting--init">
         <h4 class="setting_title">
           <span class="title_main" title="重启后生效">初始化相关设置</span>
-          <span @click="collapse.init=!collapse.init" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.init }"></span>
+          <span @click="collapse.init=!collapse.init" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.init }" role="button" tabindex="0" :aria-expanded="!collapse.init" :aria-label="collapse.init ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
         </h4>
         <div class="setting setting--inline" @keydown.ctrl.83.prevent.stop="initSave()">
           <div class="eflex">

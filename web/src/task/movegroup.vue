@@ -2,7 +2,7 @@
   <VueDragResize v-if="show.groupchoose" className="ediv" dragHandle=".ediv_title--name" :parent="true" :prevent-deactivation="false" :active="true" w="480" h="92" z="9" :resizable="false" :draggable="true" :handles="['tl','tr','bl','br']" :lock-aspect-ratio="false">
     <h3 class="ediv_title">
       <span class="ediv_title--name">{{ $t('choose_group') }}</span>
-      <span class="ediv_title--close" @click="show.groupchoose=!show.groupchoose">x</span>
+      <span class="ediv_title--close" role="button" tabindex="0" :aria-label="$t('close')" @click="show.groupchoose=!show.groupchoose">x</span>
     </h3>
     <div class="ediv_content">
       <div class="mgselect">

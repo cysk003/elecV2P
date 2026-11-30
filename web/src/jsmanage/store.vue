@@ -1,17 +1,17 @@
 <template>
   <div class="storemanage" :class="{ 'storemanage--collapsed': collapse }">
     <h2 class="title">
-      <span @click="storeGet" class="icon cursor title_sync" title="更新列表" v-html="icon.sync"></span>
+      <span @click="storeGet" class="icon cursor title_sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" title="更新列表" v-html="icon.sync"></span>
       <span class="title_main" title="ctrl+f 搜索">储存{{ $t('persistence') }} - {{ Object.keys(store).length }}</span>
-      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }"></span>
+      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
     </h2>
     <ul class="storelists" @click.prevent="storeOp($event)">
       <li v-for="key in storeshow" :key="key" class="storelists_item" :class="{ 'storelists_item--highlight': edkey && key === edkey }">
-        <span :data-edit="key">{{ key }}</span>
-        <span class="item_delete" :data-delete="key">X</span>
+        <span role="button" tabindex="0" :data-edit="key">{{ key }}</span>
+        <span class="item_delete" role="button" tabindex="0" :aria-label="$t('delete')" :data-delete="key">X</span>
       </li>
       <li class="storelists_item storelists_item--showrest" v-show="!!restnum">
-        <span @click="shownum=-1">{{ $ta('show', 'rest') }} {{ restnum }}</span>
+        <span role="button" tabindex="0" @click="shownum=-1">{{ $ta('show', 'rest') }} {{ restnum }}</span>
       </li>
     </ul>
     <div class="editor editor--inner">

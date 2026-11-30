@@ -9,7 +9,7 @@
             <checkbox :oCheck="ruleble" />
           </div>
           <span>RULE {{ $t('list') }} - {{ rulestatus }}</span>
-          <span @click="rulesInit()" class="icon icon_caption--sync" title="刷新当前列表" v-html="icon.sync"></span>
+          <span @click="rulesInit()" class="icon icon_caption--sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" title="刷新当前列表" v-html="icon.sync"></span>
         </caption>
         <thead>
           <tr>
@@ -75,12 +75,12 @@
               </select>
             </td>
             <td class="elecTable_td"><checkbox :oCheck="el" /></td>
-            <td class="elecTable_td"><span class="icon--op" @click="ruleDel(index)" v-html="icon.delete"></span></td>
+            <td class="elecTable_td"><span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="ruleDel(index)" v-html="icon.delete"></span></td>
           </tr>
         </tbody>
         <tfoot>
           <tr><td colspan="7" class="elecTable_add">
-            <span class="elecTable_addbtn" @click="eplists.push({mtype: 'host', match: 'host.com', ctype: 'js', target: '0body.js', stage: 'res', enable: true})">{{ $ta('new', 'rule') }}</span>
+            <span class="elecTable_addbtn" role="button" tabindex="0" @click="eplists.push({mtype: 'host', match: 'host.com', ctype: 'js', target: '0body.js', stage: 'res', enable: true})">{{ $ta('new', 'rule') }}</span>
           </td></tr>
         </tfoot>
       </table></div>

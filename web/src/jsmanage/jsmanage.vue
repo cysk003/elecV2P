@@ -6,9 +6,9 @@
       <store @belongview="($event && $event.includes('|')) ? jsname = $event : jsView($event)" :logs="logs"/>
       <div class="title--radius" @keyup.esc.prevent.stop.exact="menu={}">
         <h4 class="title title--radius">
-          <span class="icon cursor title_sync" @click="getJSlist()" title="更新列表" v-html="icon.sync"></span>
+          <span class="icon cursor title_sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" @click="getJSlist()" title="更新列表" v-html="icon.sync"></span>
           <span class="title_main" title="当前服务器上存在的本地脚本文件数量">{{ $ta('script', 'file') }} - {{ jslists.length }}</span>
-          <span class="title_arrow" :class="{ 'title_arrow--up': collapse.titlearrow }" @click.prevent.self="collapse.titlearrow=!collapse.titlearrow"></span>
+          <span class="title_arrow" :class="{ 'title_arrow--up': collapse.titlearrow }" role="button" tabindex="0" :aria-expanded="collapse.titlearrow" :aria-label="collapse.titlearrow ? $t('a11y_collapse_panel') : $t('a11y_expand_panel')" @click.prevent.self="collapse.titlearrow=!collapse.titlearrow"></span>
         </h4>
         <div class="uploadjs" v-show="collapse.titlearrow">
           <div class="eflex w100 eflex--between">
@@ -26,12 +26,12 @@
         <div class="jslists_cont" tabindex="0">
           <ul class="jslists_alljs" @click.prevent="jsOp($event)" @contextmenu.prevent.stop="jsOp($event)">
             <li class="jslists_item" v-for="jsfn in jslistsshow" :key="jsfn">
-              <span class="jsitem_view" data-method="view" :data-param="jsfn">👁️</span>
-              <span data-method="menu" :data-param="jsfn">{{ jsfn }}</span>
-              <span class="jsitem_delete" data-method="delete" :data-param="jsfn">X</span>
+              <span class="jsitem_view" role="button" tabindex="0" :aria-label="$t('a11y_view_script')" data-method="view" :data-param="jsfn">👁️</span>
+              <span role="button" tabindex="0" data-method="menu" :data-param="jsfn">{{ jsfn }}</span>
+              <span class="jsitem_delete" role="button" tabindex="0" :aria-label="$t('delete')" data-method="delete" :data-param="jsfn">X</span>
             </li>
             <li class="jslists_item jslists_item--showrest" v-show="!!restnum">
-              <span @click="shownum=-1">{{ $ta('show', 'rest') }} {{ restnum }}</span>
+              <span role="button" tabindex="0" @click="shownum=-1">{{ $ta('show', 'rest') }} {{ restnum }}</span>
             </li>
           </ul>
         </div>
@@ -57,7 +57,7 @@
           <div class="eflex bk_main_cl radius_bs">
             <button class="elecBtn greenbk elecBtn--new" @click.prevent.stop="jsView()">{{ $ta('new', 'script') }}</button>
             <button class="elecBtn bk_secd_fc radius_zero" @click.prevent.stop="scriptTask()">{{ $ta('add', 'task') }}</button>
-            <span class="title_collapse emargin--d5em" :class="{ 'title_collapse--collapsed': collapse.editor }" @click.prevent.self="collapse.editor=!collapse.editor" title="全屏"></span>
+            <span class="title_collapse emargin--d5em" :class="{ 'title_collapse--collapsed': collapse.editor }" role="button" tabindex="0" :aria-expanded="!collapse.editor" :aria-label="$t('a11y_fullscreen')" @click.prevent.self="collapse.editor=!collapse.editor" title="全屏"></span>
           </div>
         </h3>
         <textarea class="editor_textarea" :class="{ 'editor_textarea--nowrap': textarea_nowrap }" v-model="jscontent"

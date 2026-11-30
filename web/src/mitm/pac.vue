@@ -2,7 +2,7 @@
   <div class="pacset">
     <div class="pacaddr eflex">
       <label class="elabel" title="根据上面的 MITM HOST 列表自动生成 base on mitmhost list">PAC {{ $t('file') }}</label>
-      <span class="elecBtn" @click="pacCopy()">{{ config.addr }}</span>
+      <button type="button" class="elecBtn" :title="config.addr + ' (点击复制)'" @click="pacCopy()">{{ config.addr }}</button>
     </div>
     <div class="pacproxy eflex emargin">
       <label class="elabel" title="需要 MITM 的网络请求分流代理地址">{{ $t('proxy') }}</label>

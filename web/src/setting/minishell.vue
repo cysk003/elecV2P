@@ -1,6 +1,6 @@
 <template>
   <div class="shell" :class="{ mini:bIsHide }">
-    <span class="shell_hide" :class="{ 'shell_hide--close': !$wsrecv.connected }" @click="bIsHide=!bIsHide">{{ subnum }}</span>
+    <span class="shell_hide" :class="{ 'shell_hide--close': !$wsrecv.connected }" role="button" tabindex="0" :aria-expanded="!bIsHide" :aria-label="bIsHide ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click="bIsHide=!bIsHide">{{ subnum }}</span>
     <div class="shelllogs" v-if="!bIsHide" @click="autoScroll=false">
       <div class="shell_status">
         <span class="shell_status_item">CLIENTS: {{ status.clients }}</span>
@@ -17,7 +17,7 @@
           @keyup.up.prevent.stop.exact="hiupdownSub(cid, true)"
           @keyup.down.prevent.stop.exact="hiupdownSub(cid)"
           @keyup.esc.prevent.stop.exact="process.subcommand=''" />
-        <span class="shellsub_close" @click="subProcessExit(cid)">X</span>
+        <span class="shellsub_close" role="button" tabindex="0" :aria-label="$t('close')" @click="subProcessExit(cid)">X</span>
       </li>
     </ul>
     <div class="shellcommand" v-if="!bIsHide" @click="autoScroll=true">

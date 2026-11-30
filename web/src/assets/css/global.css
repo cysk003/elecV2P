@@ -1279,6 +1279,19 @@ noscript {
   opacity: 1;
 }
 
+/* a11y: 键盘聚焦时同样显示关闭按钮（原本只在 hover 时可见） */
+.evui_dock_close:focus-visible {
+  opacity: 1;
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+.evui_dock_item:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
 .evui_dock_close:hover {
   background: #d32f2f;
 }
@@ -1352,6 +1365,42 @@ noscript {
 @keyframes fadein {
   0%{ opacity: 0;}
   100%{ opacity: 1;}
+}
+
+/* a11y: screen reader only text (for SVG icon equivalents) */
+.ev-sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* a11y: unified focus ring for non-native clickable elements (role="button") */
+[role="button"]:focus-visible {
+  outline: 2px solid var(--main-cl);
+  outline-offset: 2px;
+}
+
+/* a11y: keep the hidden native focus outline for keyboard users on real controls */
+:is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--main-cl);
+  outline-offset: 2px;
+}
+
+/* a11y: respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .fadeout {

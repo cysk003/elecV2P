@@ -8,7 +8,7 @@
         <caption class="elecTable_caption">
           <input class="elecTable_input elecTable_input--caption" :class="{ eopacity: search }" v-model="search" :placeholder="$ta('search', 'task')" title="输入名称/时间/任务内容中的关键字进行过滤显示" @keyup.esc.prevent.stop.exact="search=''">
           <span>{{ $ta('task', 'list') }} - {{ taskstatus }}</span>
-          <span @click="taskInit()" class="icon icon_caption--sync" title="刷新当前任务列表" v-html="icon.sync"></span>
+          <span @click="taskInit()" class="icon icon_caption--sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" title="刷新当前任务列表" v-html="icon.sync"></span>
         </caption>
         <thead>
           <tr>
@@ -40,9 +40,9 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
               </div>
             </td>
             <td colspan="2" class="elecTable_td elecTable_cell100">
-              <span v-show="tasklists[gid].collapse" class="icon--op" @click="taskGroupOp(gid)" v-html="icon.downcircle"></span>
-              <span v-show="!tasklists[gid].collapse" class="icon--op" @click="taskGroupOp(gid)" v-html="icon.upcircle"></span>
-              <span class="icon--op" @click="taskGroupDelete(gid)" v-html="icon.delete"></span>
+              <span v-show="tasklists[gid].collapse" class="icon--op" role="button" tabindex="0" :aria-label="$t('a11y_fold')" @click="taskGroupOp(gid)" v-html="icon.downcircle"></span>
+              <span v-show="!tasklists[gid].collapse" class="icon--op" role="button" tabindex="0" :aria-label="$t('a11y_unfold')" @click="taskGroupOp(gid)" v-html="icon.upcircle"></span>
+              <span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="taskGroupDelete(gid)" v-html="icon.delete"></span>
             </td>
           </tr>
           <tr v-for="(titem, tid) in tlist" :key="tid" :class="{ 'elecTable_tr--disabled': !titem.running, 'elecTable_tr--selected': taskChecked[tid] }">
@@ -75,29 +75,29 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
               <span v-show="!titem.running" class='icon--op' v-html="icon.pause"></span>
             </td>
             <td colspan="2" class="elecTable_td elecTable_cell100">
-              <span v-show="titem.running" class='icon--op' @click='taskStop(tid)' v-html="icon.pause"></span>
-              <span v-show="!titem.running" class='icon--op' @click='taskStart(tid)' v-html="icon.play"></span>
-              <span class='icon--op' @click='taskDelete(tid)' v-html="icon.delete"></span>
+              <span v-show="titem.running" class='icon--op' role="button" tabindex="0" :aria-label="$t('stop')" @click='taskStop(tid)' v-html="icon.pause"></span>
+              <span v-show="!titem.running" class='icon--op' role="button" tabindex="0" :aria-label="$t('start')" @click='taskStart(tid)' v-html="icon.play"></span>
+              <span class='icon--op' role="button" tabindex="0" :aria-label="$t('delete')" @click='taskDelete(tid)' v-html="icon.delete"></span>
             </td>
           </tr>
         </tbody>
         <tbody>
           <tr>
             <td colspan="9" class="center border_top1">
-              <span class="elecTable_addbtn" @click="taskNew()">{{ $ta('new', 'timed', 'task') }}</span>
-              <span class="elecTable_addbtn" @click="subNew()">{{ $ta('add', 'task', 'sub') }}</span>
-              <span class="elecTable_addbtn folderbk" @click="taskImport()">{{ $ta('import', 'local', 'sub') }}</span>
-              <span class="elecTable_addbtn" :class="{ 'elecTable_addbtn--selected': subeishow===1 }" @click="taskExport()">{{ $t('export') }}{{ taskChecklist.length ? $ta('', 'checked', 'task') : $ta('', 'task', 'list') }}</span>
-              <span class="elecTable_addbtn" @click="jsUpdate()" title="更新会覆盖本地同名文件">{{ $ta('update', 'remote', 'script') }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" @click="taskNew()">{{ $ta('new', 'timed', 'task') }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" @click="subNew()">{{ $ta('add', 'task', 'sub') }}</span>
+              <span class="elecTable_addbtn folderbk" role="button" tabindex="0" @click="taskImport()">{{ $ta('import', 'local', 'sub') }}</span>
+              <span class="elecTable_addbtn" :class="{ 'elecTable_addbtn--selected': subeishow===1 }" role="button" tabindex="0" @click="taskExport()">{{ $t('export') }}{{ taskChecklist.length ? $ta('', 'checked', 'task') : $ta('', 'task', 'list') }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" @click="jsUpdate()" title="更新会覆盖本地同名文件">{{ $ta('update', 'remote', 'script') }}</span>
             </td>
           </tr>
           <tr v-show="taskChecklist.length">
             <td colspan="9" class="center">
-              <span class="elecTable_addbtn elecTable_addbtn--check" @click="show.groupchoose=true">{{ $ta('moveto', 'agroup') }}</span>
-              <span class="elecTable_addbtn elecTable_addbtn--uncheck" @click="taskCkall($event)">{{ $ta('cancel', 'checked', 'task') }}</span>
-              <span class="elecTable_addbtn greenbk" @click="taskStart(taskChecklist)">{{ $ta('start', 'checked', 'task') }}</span>
-              <span class="elecTable_addbtn elecTable_addbtn--stop" @click="taskStop(taskChecklist)">{{ $ta('stop', 'checked', 'task') }}</span>
-              <span class="elecTable_addbtn elecTable_addbtn--clear" @click="taskDelete(taskChecklist)">{{ $ta('delete', 'checked', 'task') }} {{ taskChecklist.length }}</span>
+              <span class="elecTable_addbtn elecTable_addbtn--check" role="button" tabindex="0" @click="show.groupchoose=true">{{ $ta('moveto', 'agroup') }}</span>
+              <span class="elecTable_addbtn elecTable_addbtn--uncheck" role="button" tabindex="0" @click="taskCkall($event)">{{ $ta('cancel', 'checked', 'task') }}</span>
+              <span class="elecTable_addbtn greenbk" role="button" tabindex="0" @click="taskStart(taskChecklist)">{{ $ta('start', 'checked', 'task') }}</span>
+              <span class="elecTable_addbtn elecTable_addbtn--stop" role="button" tabindex="0" @click="taskStop(taskChecklist)">{{ $ta('stop', 'checked', 'task') }}</span>
+              <span class="elecTable_addbtn elecTable_addbtn--clear" role="button" tabindex="0" @click="taskDelete(taskChecklist)">{{ $ta('delete', 'checked', 'task') }} {{ taskChecklist.length }}</span>
             </td>
           </tr>
         </tbody>
@@ -129,7 +129,7 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
               <button class="elecBtn" @click="subGet(titem.job.target, tid)">{{ $t('fetch') }}</button>
             </td>
             <td class="elecTable_td minw62">
-              <span class="icon--op" @click="subDelete(tid)" v-html="icon.delete"></span>
+              <span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="subDelete(tid)" v-html="icon.delete"></span>
             </td>
           </tr>
         </tbody>
@@ -182,7 +182,7 @@ alt +enter: 查看任务日志">{{ $t('task') }}</th>
               <button @click="subAll()" class="elecBtn greenbk">{{ tasksubChecklist.length ? $ta('add', 'checked_short') : $ta('add', 'all') }}</button>
             </td>
             <td class="elecTable_td minw62">
-              <span class="icon--op" @click="subClear()" v-html="icon.delete"></span>
+              <span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="subClear()" v-html="icon.delete"></span>
             </td>
           </tr>
           <tr v-for="(titem, ind) in subimport.list" :key="ind" :class="{ 'elecTable_tr--selected': tasksubChecklist.indexOf(ind) !== -1 }">

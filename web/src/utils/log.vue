@@ -2,9 +2,9 @@
   <div class="loginfo" :class="{ 'loginfo--full': !logcollapse }"
     tabindex="-1" @keyup.esc.prevent.stop.exact="logcollapse=true">
     <h3 class="loginfo_title">
-      <span class="loginfo_clear icon" @click="clearLogs" :title="$t('clear')+$t('logs')" v-html="icon.clear"></span>
+      <span class="loginfo_clear icon" role="button" tabindex="0" :aria-label="$t('a11y_clear_logs')" :title="$t('clear')+$t('logs')" @click="clearLogs" v-html="icon.clear"></span>
       <span>{{ title || 'elecV2P ' + $t('logs') }}</span>
-      <span @click.prevent.self="toggleCollapse" class="title_collapse" :class="{ 'title_collapse--collapsed': logcollapse }"></span>
+      <span @click.prevent.self="toggleCollapse" class="title_collapse" :class="{ 'title_collapse--collapsed': logcollapse }" role="button" tabindex="0" :aria-expanded="!logcollapse" :aria-label="logcollapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
     </h3>
     <div class="logcontext">
       <span class="loginfo_item" v-for="{ log, key } in logobj" :key="key" v-html="log"></span>
@@ -124,6 +124,10 @@ export default {
 
 .loginfo_clear:focus {
   outline: none;
+}
+.loginfo_clear:focus-visible {
+  outline: 2px solid var(--main-cl);
+  outline-offset: 2px;
 }
 
 .loginfo_item {

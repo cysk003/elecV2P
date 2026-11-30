@@ -3,9 +3,9 @@
     :style="'transform: translate(' + tranposi[0] + 'px, ' + tranposi[1] + 'px);'"
   >
     <h3 class="title title--editview">
-      <span class="title_close" @click.prevent="bShow=false" title="alt+w">X</span>
+      <span class="title_close" role="button" tabindex="0" :aria-label="$t('close')" @click.prevent="bShow=false" title="alt+w">X</span>
       <span class="title_main" :title="$t('rename_prompt')" @dblclick.prevent="nameChange()" @mousedown.prevent="dragStart($event)">{{ curtfile.path }}/{{ curtfile.name }}</span>
-      <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" @click.prevent="tranposi=[0, 0];collapse=!collapse;"></span>
+      <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click.prevent="tranposi=[0, 0];collapse=!collapse;"></span>
     </h3>
     <div class="codeditor_toolbar">
       <ul class="codeditor_menu eflex">
@@ -48,9 +48,9 @@
           <button class="elecBtn elecBtn--h32 emargin bk_main_cl" @click="moreSet()">{{ $t('more_settings') }}</button>
         </li>
         <li class="toolbar_item toolbar_item--mergebtn" :title="$t('clipboard_https_only')">
-          <span class="toolbar_mergebtn" @click="editor.selectAll()">{{ $t('select_all') }}</span>
-          <span class="toolbar_copy" @click="copySelection()">{{ $t('copy') }}</span>
-          <span class="toolbar_mergebtn" @click="pasteSelection()">{{ $t('paste') }}</span>
+          <span class="toolbar_mergebtn" role="button" tabindex="0" @click="editor.selectAll()">{{ $t('select_all') }}</span>
+          <span class="toolbar_copy" role="button" tabindex="0" @click="copySelection()">{{ $t('copy') }}</span>
+          <span class="toolbar_mergebtn" role="button" tabindex="0" @click="pasteSelection()">{{ $t('paste') }}</span>
         </li>
       </ul>
     </div>

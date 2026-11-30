@@ -2,7 +2,7 @@
   <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse }" @keydown.ctrl.83.prevent.stop="webuiSave()">
     <h4 class="setting_title">
       <span class="title_main">webUI {{ $t('setting_of') }}</span>
-      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }"></span>
+      <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
     </h4>
     <div class="border setting setting--inline" v-show="!collapse">
       <div class="eflex">
@@ -56,9 +56,9 @@
           <li class="theme_item" v-for="(titem, idx) in theme_list">
             <span class="w220">{{ titem.name }}：</span>
             <div class="theme_view">
-              <span class="theme_viewitem" @click.prevent="copyColor(titem.mainbk)" :style="{ 'background': titem.mainbk }" :title="titem.mainbk"></span>
-              <span class="theme_viewitem" @click.prevent="copyColor(titem.maincl)" :style="{ 'background': titem.maincl }" :title="titem.maincl"></span>
-              <span class="theme_viewitem" @click.prevent="copyColor(titem.appbk)" :style="{ 'background': titem.appbk }" :title="titem.appbk"></span>
+              <span class="theme_viewitem" role="button" tabindex="0" :aria-label="$t('copy') + ' ' + titem.mainbk" @click.prevent="copyColor(titem.mainbk)" :style="{ 'background': titem.mainbk }" :title="titem.mainbk"></span>
+              <span class="theme_viewitem" role="button" tabindex="0" :aria-label="$t('copy') + ' ' + titem.maincl" @click.prevent="copyColor(titem.maincl)" :style="{ 'background': titem.maincl }" :title="titem.maincl"></span>
+              <span class="theme_viewitem" role="button" tabindex="0" :aria-label="$t('copy') + ' ' + titem.appbk" @click.prevent="copyColor(titem.appbk)" :style="{ 'background': titem.appbk }" :title="titem.appbk"></span>
             </div>
             <div class="theme_op">
               <button class="elecBtn greenbk elecBtn--h32" @click="themePreview(idx)">{{ $t('preview') }}</button>

@@ -5,7 +5,7 @@
       <div class="etable"><table class="elecTable" @keydown.ctrl.83.prevent.stop.exact="filterSave()">
         <caption class="elecTable_caption">
           <span>filter.list - {{ lists.length }}</span>
-          <span @click="cfInit()" class="icon icon_caption--sync" :title="$t('refresh_list')" v-html="icon.sync"></span>
+          <span @click="cfInit()" class="icon icon_caption--sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" :title="$t('refresh_list')" v-html="icon.sync"></span>
         </caption>
         <thead>
           <tr>
@@ -27,13 +27,13 @@
               <input v-model.trim="data[1]" class="elecTable_input">
             </td>
             <td class="elecTable_td">
-              <span class="icon--op" @click="$set(orglist[index], 'status', -1)" v-html="icon.delete"></span>
+              <span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="$set(orglist[index], 'status', -1)" v-html="icon.delete"></span>
             </td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
-            <td colspan="3" @click="orglist.push({ data: ['DOMAIN', ''], index: orglist.length, status: 1 })" class="elecTable_add">+</td>
+            <td colspan="3" role="button" tabindex="0" :aria-label="$t('a11y_new_row')" @click="orglist.push({ data: ['DOMAIN', ''], index: orglist.length, status: 1 })" class="elecTable_add">+</td>
           </tr>
         </tfoot>
       </table></div>

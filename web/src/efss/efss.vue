@@ -8,7 +8,7 @@
       <h4 class="efssset_title">
         <a class="efssset_titlea" href="/" title="回到 webUI 管理界面" v-html="icon.home"></a>
         <a class="efssset_titlea efssset_titlea--main" href="https://github.com/elecV2/elecV2P-dei/tree/master/docs/08-logger&efss.md" target="_blank">{{ $t('setting_of') }} EFSS</a>
-        <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.efssset }" @click="collapse.efssset=!collapse.efssset"></span>
+        <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.efssset }" role="button" tabindex="0" :aria-expanded="!collapse.efssset" :aria-label="collapse.efssset ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click="collapse.efssset=!collapse.efssset"></span>
       </h4>
       <div class="efssset_item">
         <label class="efssset_label">EFSS {{ $t('enable') }}</label>
@@ -40,14 +40,14 @@
     </div>
     <div class='efsslist'>
       <div class="efsslist_header">
-        <span class="efsslist_sync" @click="eInit('list')" title="刷新文件列表" v-html="icon.sync"></span>
+        <span class="efsslist_sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" @click="eInit('list')" title="刷新文件列表" v-html="icon.sync"></span>
         <ul class="efsslist_folder" @contextmenu.prevent="eMenuMkdir($event)" @click.prevent="subGo($event)" title="右键可在当前目录下新建文件/文件夹">
           <li class="efsslist_item">{{ filecheck.length || showlist.length }}</li>
-          <li v-for="(sub, index) in subpath" :key="index" class="efsslist_item" :data-index="index">{{ sub[1] }}</li>
+          <li v-for="(sub, index) in subpath" :key="index" class="efsslist_item" role="button" tabindex="0" :data-index="index">{{ sub[1] }}</li>
         </ul>
         <input class="elecTable_input elecTable_input--caption" :class="{ eopacity: filesearch }" v-model="filesearch" placeholder="搜索文件" title="输入关键字进行过滤显示" @keyup.esc.prevent.stop.exact="filesearch=''">
-        <span class="efss_menu" @click.stop.prevent.self="eMenuMkdir($event)">☰</span>
-        <span class="title_arrow" :class="{ 'title_arrow--up': collapse.titlearrow }" @click.prevent.self="collapse.titlearrow=!collapse.titlearrow"></span>
+        <span class="efss_menu" role="button" tabindex="0" :aria-label="$t('more')" @click.stop.prevent.self="eMenuMkdir($event)">☰</span>
+        <span class="title_arrow" :class="{ 'title_arrow--up': collapse.titlearrow }" role="button" tabindex="0" :aria-expanded="collapse.titlearrow" :aria-label="collapse.titlearrow ? $t('a11y_collapse_panel') : $t('a11y_expand_panel')" @click.prevent.self="collapse.titlearrow=!collapse.titlearrow"></span>
       </div>
       <div class="efsslist_op eflex" :class="{ 'efsslist_op--show': filecheck.length }">
         <button class="elecBtn elecBtn--uncheck elecBtn--h32" @click.prevent="editFile()" v-show="isSingleCheck && !isZipCheck">{{ $t('edit') }}</button>

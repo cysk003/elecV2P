@@ -20,7 +20,7 @@
             <checkbox :oCheck="mitmhosteble" />
           </div>
           <span>MITM HOST {{ $t('list') }} - {{ mitmhost.length }}</span>
-          <span @click="mitmInit()" class="icon icon_caption--sync" title="刷新当前列表" v-html="icon.sync"></span>
+          <span @click="mitmInit()" class="icon icon_caption--sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" title="刷新当前列表" v-html="icon.sync"></span>
         </caption>
         <thead>
           <tr>
@@ -45,14 +45,14 @@
             </td>
             <td class="elecTable_td"><input type="text" v-model.trim="host.note" class="elecTable_input" placeholder="备注信息（可省略"></td>
             <td class="elecTable_td"><checkbox :oCheck="host" /></td>
-            <td class="elecTable_td"><span class="icon--op cursor" @click="mhostDel(index)" v-html="icon.delete"></span></td>
+            <td class="elecTable_td"><span class="icon--op cursor" role="button" tabindex="0" :aria-label="$t('delete')" @click="mhostDel(index)" v-html="icon.delete"></span></td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <td colspan="5" class="center border_top1">
-              <span class="elecTable_addbtn elecTable_addbtn--clear" @click="mhostDelCks()" v-show="mitmCheck.length">{{ $ta('delete', 'checked') }}</span>
-              <span class="elecTable_addbtn" @click="mitmhost.push({ host: '', enable: true })">{{ $ta('add', 'host') }}</span>
+              <span class="elecTable_addbtn elecTable_addbtn--clear" role="button" tabindex="0" @click="mhostDelCks()" v-show="mitmCheck.length">{{ $ta('delete', 'checked') }}</span>
+              <span class="elecTable_addbtn" role="button" tabindex="0" @click="mitmhost.push({ host: '', enable: true })">{{ $ta('add', 'host') }}</span>
             </td>
           </tr>
         </tfoot>

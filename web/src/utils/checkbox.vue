@@ -1,6 +1,6 @@
 <template>
-  <div class="checkbox" :class="{ 'checkbox--checked': bChecked }" @click="bChecked=!bChecked">
-    <span class="checkbox_status"></span>
+  <div class="checkbox" :class="{ 'checkbox--checked': bChecked }" role="checkbox" tabindex="0" :aria-checked="bChecked" :aria-label="$t('enable')" @click="bChecked=!bChecked" @keydown.enter.prevent="bChecked=!bChecked" @keydown.space.prevent="bChecked=!bChecked">
+    <span class="checkbox_status" aria-hidden="true"></span>
   </div>
 </template>
 
@@ -28,6 +28,11 @@ export default {
 </script>
 
 <style scoped>
+.checkbox:focus-visible {
+  outline: 2px solid var(--main-cl);
+  outline-offset: 2px;
+}
+
 .checkbox {
   display: inline-block;
   height: 30px;

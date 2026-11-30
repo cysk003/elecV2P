@@ -3,9 +3,9 @@
     <table class="elecTable" @keydown.ctrl.83.prevent.stop.exact="favendSave()">
       <caption class="elecTable_caption">
         <div class="title padding0">
-          <span class="icon cursor title_sync" @click="$emit('init', 'config')" title="刷新 EFSS 相关设置" v-html="icon.sync"></span>
+          <span class="icon cursor title_sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" @click="$emit('init', 'config')" title="刷新 EFSS 相关设置" v-html="icon.sync"></span>
           <span class="title_main" title="EFSS favorite&backend">favend {{ $t('setting_of') }} - {{ favend_total }}</span>
-          <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" @click="collapse=!collapse"></span>
+          <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click="collapse=!collapse"></span>
         </div>
       </caption>
       <thead v-show="!collapse">
@@ -45,20 +45,20 @@
           </td>
           <td class="elecTable_td"><checkbox :oCheck="favend" /></td>
           <td class="elecTable_td elecTable_cell100">
-            <span class="icon--op" @click="favendOpen(favend.key)" v-html="icon.play" title="打开查看"></span>
-            <span class="icon--op" @click="favendDel(favend.key)" v-html="icon.delete" title="删除此项"></span>
+            <span class="icon--op" role="button" tabindex="0" :aria-label="$t('a11y_open_favend')" @click="favendOpen(favend.key)" v-html="icon.play" title="打开查看"></span>
+            <span class="icon--op" role="button" tabindex="0" :aria-label="$t('delete')" @click="favendDel(favend.key)" v-html="icon.delete" title="删除此项"></span>
           </td>
         </tr>
       </tbody>
       <tfoot v-show="!collapse">
         <tr>
-          <td class="center cursor border_top1 border_right1 favend_collanum" :class="{ 'favend_collanum--show': coll_show }" @click.prevent.self="coll_show=!coll_show">{{ coll_keys.length }}</td>
+          <td class="center cursor border_top1 border_right1 favend_collanum" :class="{ 'favend_collanum--show': coll_show }" role="button" tabindex="0" :aria-expanded="coll_show" :aria-label="$t('a11y_hidden_rules')" @click.prevent.self="coll_show=!coll_show">{{ coll_keys.length }}</td>
           <td colspan="6" class="center border_top1">
-            <span class="elecTable_addbtn elecBtn--file" @click="favendCol(true)" v-show="hasChecks">{{ $t('hide_checked') }}</span>
-            <span class="elecTable_addbtn elecTable_addbtn--stop" @click="favendCol(false)" v-show="hasCheckCols">{{ $t('unhide_rule') }}</span>
-            <span class="elecTable_addbtn elecTable_addbtn--clear" @click="favendDelCks()" v-show="hasChecks">{{ $t('del_checked_rule') }}</span>
-            <span class="elecTable_addbtn" @click="favendNew()">{{ $t('add_new_rule') }}</span>
-            <span class="elecTable_addbtn" @click="favendSave()">{{ $t('save_current_list') }}</span>
+            <span class="elecTable_addbtn elecBtn--file" role="button" tabindex="0" @click="favendCol(true)" v-show="hasChecks">{{ $t('hide_checked') }}</span>
+            <span class="elecTable_addbtn elecTable_addbtn--stop" role="button" tabindex="0" @click="favendCol(false)" v-show="hasCheckCols">{{ $t('unhide_rule') }}</span>
+            <span class="elecTable_addbtn elecTable_addbtn--clear" role="button" tabindex="0" @click="favendDelCks()" v-show="hasChecks">{{ $t('del_checked_rule') }}</span>
+            <span class="elecTable_addbtn" role="button" tabindex="0" @click="favendNew()">{{ $t('add_new_rule') }}</span>
+            <span class="elecTable_addbtn" role="button" tabindex="0" @click="favendSave()">{{ $t('save_current_list') }}</span>
           </td>
         </tr>
       </tfoot>
