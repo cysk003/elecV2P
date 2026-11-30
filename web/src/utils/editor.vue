@@ -2,11 +2,11 @@
   <div class="codeditor" :class="{ 'codeditor--collapsed': collapse, 'codeditor--full': fullscreen, 'codeditor--dragging': dragging }" v-show="bShow" @keydown.122.prevent.stop.exact="fullscreen=!fullscreen"
     :style="'transform: translate(' + tranposi[0] + 'px, ' + tranposi[1] + 'px);'"
   >
-    <h3 class="title title--editview">
+    <h2 class="title title--editview">
       <span class="title_close" role="button" tabindex="0" :aria-label="$t('close')" @click.prevent="bShow=false" title="alt+w">X</span>
       <span class="title_main" :title="$t('rename_prompt')" @dblclick.prevent="nameChange()" @mousedown.prevent="dragStart($event)">{{ curtfile.path }}/{{ curtfile.name }}</span>
       <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click.prevent="tranposi=[0, 0];collapse=!collapse;"></span>
-    </h3>
+    </h2>
     <div class="codeditor_toolbar">
       <ul class="codeditor_menu eflex">
         <li class="toolbar_item">

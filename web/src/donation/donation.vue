@@ -1,6 +1,6 @@
 <template>
   <section>
-    <header class="header">{{ $t('donation') }}</header>
+    <h1 class="header">{{ $t('donation') }}</h1>
     <main class="content">
       <div class="donation">
         <p>{{ $t('support_text') }} <a href="https://github.com/elecV2/elecV2P" target="elecV2PGit">Star</a></p>

@@ -1,6 +1,6 @@
 <template>
   <section @keydown.ctrl.83.prevent.stop.exact="taskSave()">
-    <header class="header">{{ $ta('timed', 'task') }}</header>
+    <h1 class="header">{{ $ta('timed', 'task') }}</h1>
     <main class="content" @click="menu={}" @keyup.esc.prevent.stop.exact="menu={};taskChecked='none'">
       <contextmenu :menus="menu.list" :pos="menu.pos" />
       <movegroup :show="show" :gpoptions="gnamelist" @choose="taskMoveToGroup($event)" />

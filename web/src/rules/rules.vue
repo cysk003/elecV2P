@@ -1,6 +1,6 @@
 <template>
   <section @keydown.ctrl.83.prevent.stop="rulesSave()">
-    <header class="header">{{ header }}</header>
+    <h1 class="header">{{ header }}</h1>
     <main class="content">
       <div class="etable"><table class="elecTable" :class="{ 'elecTable--disabled': !ruleble.enable }">
         <caption class="elecTable_caption" :class="{ 'elecTable--disabled': !ruleble.enable }">

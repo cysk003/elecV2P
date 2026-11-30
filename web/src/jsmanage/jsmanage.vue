@@ -1,15 +1,15 @@
 <template>
   <section>
-    <header class="header">{{ $ta('script', 'manage') }}</header>
+    <h1 class="header">{{ $ta('script', 'manage') }}</h1>
     <main class="content" @click="menu={}">
       <contextmenu :menus="menu.list" :pos="menu.pos" />
       <store @belongview="($event && $event.includes('|')) ? jsname = $event : jsView($event)" :logs="logs"/>
       <div class="title--radius" @keyup.esc.prevent.stop.exact="menu={}">
-        <h4 class="title title--radius">
+        <h2 class="title title--radius">
           <span class="icon cursor title_sync" role="button" tabindex="0" :aria-label="$t('a11y_refresh_list')" @click="getJSlist()" title="更新列表" v-html="icon.sync"></span>
           <span class="title_main" title="当前服务器上存在的本地脚本文件数量">{{ $ta('script', 'file') }} - {{ jslists.length }}</span>
           <span class="title_arrow" :class="{ 'title_arrow--up': collapse.titlearrow }" role="button" tabindex="0" :aria-expanded="collapse.titlearrow" :aria-label="collapse.titlearrow ? $t('a11y_collapse_panel') : $t('a11y_expand_panel')" @click.prevent.self="collapse.titlearrow=!collapse.titlearrow"></span>
-        </h4>
+        </h2>
         <div class="uploadjs" v-show="collapse.titlearrow">
           <div class="eflex w100 eflex--between">
             <input class="elecTable_input wp80" type="text" placeholder="远程脚本链接 script url" v-model.trim="jsdownloadurl" @keyup.enter="jsDownload()">
@@ -38,7 +38,7 @@
       </div>
 
       <div class="editor editor--jsmanage" :class="{ 'editor--full': !collapse.editor }">
-        <h3 class="editor_title">
+        <h2 class="editor_title">
           <div class="eflex wp46 minw320 epos_rel">
             <label class="minw100">{{ $t('name') }}： </label>
             <input class="elecTable_input" v-model.trim="jsname"
@@ -59,7 +59,7 @@
             <button class="elecBtn bk_secd_fc radius_zero" @click.prevent.stop="scriptTask()">{{ $ta('add', 'task') }}</button>
             <span class="title_collapse emargin--d5em" :class="{ 'title_collapse--collapsed': collapse.editor }" role="button" tabindex="0" :aria-expanded="!collapse.editor" :aria-label="$t('a11y_fullscreen')" @click.prevent.self="collapse.editor=!collapse.editor" title="全屏"></span>
           </div>
-        </h3>
+        </h2>
         <textarea class="editor_textarea" :class="{ 'editor_textarea--nowrap': textarea_nowrap }" v-model="jscontent"
           :placeholder="orgjs"
           @keydown.tab.exact.prevent.stop="$uApi.insertText('  ')"

@@ -1,12 +1,12 @@
 <template>
   <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse }" @keydown.ctrl.83.prevent.stop="securitySave()">
-    <h4 class="setting_title">
+    <h2 class="setting_title">
       <div class="title_main">
         <span title="仅对 webUI 端口有效">{{ $ta('security', 'access', 'setting_of') }}</span>
         <input v-model="config.enable" type="checkbox" name="status" class="echeckbox emargin" title="是否开启安全访问">
       </div>
       <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
-    </h4>
+    </h2>
     <div v-show="!collapse && config.enable" class="w100">
       <div class="radius_bs border emargin"><div class="setting setting--inline">
         <div class="wp50">
@@ -41,10 +41,10 @@
         </div>
       </div></div>
       <div class="setting setting--inline border">
-        <h4 class="title_inline">
+        <h3 class="title_inline">
           <span class="title_main">{{ $ta('temp', 'access') }} TOKEN</span>
           <button class="efloat--right elecBtn elecBtn--h32 radius_zero radius-bs--tr greenbk" @click="tokensNew()">{{ $t('new') }}</button>
-        </h4>
+        </h3>
         <div class="eflex eflex--wrap w100 margin0">
           <div class="settoken" v-for="(token, hash) in config.tokens" v-key="hash" :class="{ 'settoken--disabled': !token.enable }">
             <div class="eflex w460 minw320 emargin">

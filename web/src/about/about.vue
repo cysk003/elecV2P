@@ -1,16 +1,16 @@
 <template>
   <section>
-    <header class="header">{{ header }}</header>
+    <h1 class="header">{{ header }}</h1>
     <main class="content">
       <div class="about">
-        <h4 class="about_title">{{ $t('about_intro') }}</h4>
+        <h2 class="about_title">{{ $t('about_intro') }}</h2>
         <p>elecV2P - customize personal network.</p>
         <p v-if="islangzh">elecV2P 是一款基于 NodeJS，可通过 JS 修改网络请求，以及定时运行脚本或 SHELL 指令的网络工具。</p>
         <p v-else>elecV2P is a NodeJS-based network tool that modifies HTTP requests via JS, runs scripts on a timer, and executes SHELL commands.</p>
         <br>
         <p>{{ $t('homepage') }}：<a href="https://github.com/elecV2/elecV2P" target="elecV2PGit">https://github.com/elecV2/elecV2P</a><br>{{ $t('document') }}：<a href="https://github.com/elecV2/elecV2P-dei/tree/master/docs" target="elecV2PDoc">https://github.com/elecV2/elecV2P-dei/tree/master/docs</a></p>
 
-        <h4 class="about_title">{{ $t('about_features') }}</h4>
+        <h2 class="about_title">{{ $t('about_features') }}</h2>
         <ul>
           <li v-if="islangzh">查看/修改 网络请求 (MITM)</li>
           <li v-else>View/Modify HTTP requests (MITM)</li>
@@ -24,13 +24,13 @@
           <li v-else>Pi Coding Agent Interactive</li>
         </ul>
 
-        <h4 class="about_title">{{ $t('about_opensource') }}</h4>
+        <h2 class="about_title">{{ $t('about_opensource') }}</h2>
         <p v-if="islangzh">前端源文件位于 web/src 目录，修改后使用 yarn build 命令进行打包。</p>
         <p v-else>Source files are in the web/src directory. Use `yarn build` to rebuild.</p>
         <p v-if="islangzh">在使用时，如果有任何问题或建议，欢迎一起交流 <a href="https://github.com/elecV2/elecV2P/issues" target="elecV2PGit">open a issue</a>。</p>
         <p v-else>If you have any questions or suggestions, feel free to <a href="https://github.com/elecV2/elecV2P/issues" target="elecV2PGit">open an issue</a>.</p>
 
-        <h4 class="about_title">{{ $t('about_credits') }}</h4>
+        <h2 class="about_title">{{ $t('about_credits') }}</h2>
         <ul>
           <li><a href="https://github.com/alibaba/anyproxy" target="_blank">anyproxy</a></li>
           <li><a href="https://github.com/axios/axios" target="_blank">axios</a></li>
@@ -47,9 +47,9 @@
           <li><a href="https://www.antdv.com" target="_blank">Ant Design Vue</a></li>
         </ul>
       
-        <h5 class="about_tip">
+        <h3 class="about_tip">
           <i> • Don't be evil. <small>(Because I am already one)</small></i>
-        </h5>
+        </h3>
       </div>
     </main>
     <footer class="footer footer--h48">
@@ -93,5 +93,6 @@ import { langset } from '../i18n/lang'
 
 .about_tip {
   margin-top: 1em;
+  font-size: 0.83em;
 }
 </style>

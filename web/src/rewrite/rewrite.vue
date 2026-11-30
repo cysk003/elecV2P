@@ -1,6 +1,6 @@
 <template>
   <section @keydown.ctrl.83.prevent.stop="reSave()" @keyup.esc.prevent.stop.exact="rewriteChecked='none'">
-    <header class="header">{{ $ta('rewrite', 'request') }}</header>
+    <h1 class="header">{{ $ta('rewrite', 'request') }}</h1>
     <main class="content">
       <div class="etable" @click.stop="rewriteDelegate($event)"><table class="elecTable" :class="{ 'elecTable--disabled': !rewriteble.enable }">
         <caption class="elecTable_caption" :class="{ 'elecTable--disabled': !rewriteble.enable }">

@@ -1,6 +1,6 @@
 <template>
-  <main>
-    <header class="header">{{ header }}</header>
+  <section>
+    <h1 class="header">{{ header }}</h1>
     <main class="content">
       <div class="etable"><table class="elecTable" @keydown.ctrl.83.prevent.stop.exact="filterSave()">
         <caption class="elecTable_caption">
@@ -45,7 +45,7 @@
         <strong><a href="/filter" target="elecV2PFilter">{{ homepage }}/filter</a></strong>
       </div>
     </footer>
-  </main>
+  </section>
 </template>
 
 <script>

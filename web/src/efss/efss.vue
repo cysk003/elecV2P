@@ -5,11 +5,11 @@
     <contextmenu :menus='menu.list' :pos='menu.pos' />
     <div class="efssset_container">
     <div class='efssset' :class="{ 'efssset--collapsed': collapse.efssset }" @keydown.ctrl.83.prevent.stop="efssSave()">
-      <h4 class="efssset_title">
+      <h1 class="efssset_title">
         <a class="efssset_titlea" href="/" title="回到 webUI 管理界面" v-html="icon.home"></a>
         <a class="efssset_titlea efssset_titlea--main" href="https://github.com/elecV2/elecV2P-dei/tree/master/docs/08-logger&efss.md" target="_blank">{{ $t('setting_of') }} EFSS</a>
         <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.efssset }" role="button" tabindex="0" :aria-expanded="!collapse.efssset" :aria-label="collapse.efssset ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click="collapse.efssset=!collapse.efssset"></span>
-      </h4>
+      </h1>
       <div class="efssset_item">
         <label class="efssset_label">EFSS {{ $t('enable') }}</label>
         <checkbox :oCheck="esconfig" />

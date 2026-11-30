@@ -1,7 +1,7 @@
 ﻿<template>
   <div class="evui">
     <VueDragResize v-for="(ediv, drid) in displayList" :key="drid" className="ediv" dragHandle=".ediv_title--name" :parent="true" :prevent-deactivation="false" :active="ediv.active" :w="ediv.width" :h="ediv.height" :x="ediv.left" :y="ediv.top" :z="ediv.z" :resizable="ediv.active ? ediv.resizable : false" :draggable="ediv.draggable" :maxWidth="evMaxW" :maxHeight="evMaxH" :handles="['tl','tr','bl','br']" :lock-aspect-ratio="false" :class="{ 'ediv--minimized': ediv.minimized, 'ediv--maximized': ediv.maximized && !ediv.minimized, 'ediv--inactive': !ediv.active }" @deactivated="ediv.z=1" @activated="ediv.maximized ? ediv.z=100 : (ediv.z=2)" @resizeStop="(...args) => updateVal(args, drid)" @dragStop="(...args) => updateVal(args, drid)">
-      <h3 class="ediv_title" :style="ediv.style.title" @click="ediv.maximized ? null : (ediv.z=Math.max(ediv.z, 100), evActivate(drid))">
+      <h2 class="ediv_title" :style="ediv.style.title" @click="ediv.maximized ? null : (ediv.z=Math.max(ediv.z, 100), evActivate(drid))">
         <span class="ediv_title--arrows" v-if="sortedDisplayList.length > 1" @click.stop>
           <span class="ediv_title--arrow ediv_title--arrowprev" role="button" tabindex="0" :aria-label="$t('a11y_prev_window')" :title="'切换到上一个窗口'" @click.stop="evSwitchWindow('prev')"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></span>
           <span class="ediv_title--counter" aria-hidden="true">{{ getWindowIndex(drid) }}/{{ topWindowTotal }}</span>
@@ -12,7 +12,7 @@
         <span v-if="ediv.maximized" class="ediv_title--maximize" role="button" tabindex="0" :aria-label="$t('restore')" @click="evRestoreMaximized(drid)" :title="$t('restore')"><i class="ediv_btn_icon ediv_btn_icon--restore" aria-hidden="true"></i></span>
         <span v-else class="ediv_title--maximize" role="button" tabindex="0" :aria-label="$t('maximize')" @click="evMaximize(drid)" :title="$t('maximize')"><i class="ediv_btn_icon ediv_btn_icon--max" aria-hidden="true"></i></span>
         <span class="ediv_title--close" role="button" tabindex="0" :aria-label="$t('a11y_close_window')" @click="evRemove(drid)" :title="$t('a11y_close_window')">x</span>
-      </h3>
+      </h2>
       <div class="ediv_content" :style="ediv.style.content" v-html="ediv.content" @click="evDelegate($event, drid)" @keydown.ctrl.83.prevent.stop="evSave(drid)"></div>
       <div v-if="ediv.cbable" class="ediv_btncontainer">
         <textarea class="elecTable_input ediv_cbdata" :style="ediv.style.cbdata" :placeholder="ediv.cbhint" v-model="ediv.cbdata" @keyup.ctrl.enter="cbsubmit(drid)"></textarea>

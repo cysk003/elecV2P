@@ -1,6 +1,6 @@
 <template>
   <section>
-    <header class="header">{{ $t('overview') }}</header>
+    <h1 class="header">{{ $t('overview') }}</h1>
     <main class="content">
       <div class="overview"><div class="overview_ports">
         <a class="overview_item overview_item--big" href="./logs/" :target="isPwa ? '_self' : 'elecV2PLOGS'">{{ $t('logs_of_script') }}</a>

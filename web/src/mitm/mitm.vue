@@ -1,6 +1,6 @@
 <template>
   <section @keydown.ctrl.83.prevent.stop="hostSave()">
-    <header class="header">{{ header }}</header>
+    <h1 class="header">{{ header }}</h1>
     <main class="content">
       <div class="mitmset" :class="{ 'mitmset--close': !eproxy.enable }">
         <div class="mitmset_status emargin" :class="{ 'mitmset--close': !eproxy.enable }">{{ $t('status') }}：{{ $t(eproxy.enable ? 'enabled' : 'disabled') }}</div>
@@ -63,7 +63,7 @@
       <pac :config="config_pac" />
 
       <div class="mitmcrt">
-        <h4 class="mitmcrt_title">{{ $ta('self-signed', 'root', 'certificate', 'manage') }}</h4>
+        <h2 class="mitmcrt_title">{{ $ta('self-signed', 'root', 'certificate', 'manage') }}</h2>
         <div class="eflex mitm_border">
           <div><label class="sfcrt_label">{{ $t('certificate') }}: </label><span class="sfcrt_info">{{ crtinfo.commonName }}</span></div>
           <div><label class="sfcrt_label">{{ $ta('valid', 'date') }}: </label><span class="sfcrt_info">{{ crtinfo.notBefore }} {{ $t('to') }} {{ crtinfo.notAfter }}</span></div>

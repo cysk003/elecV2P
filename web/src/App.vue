@@ -48,7 +48,6 @@ import hold from './utils/hold.vue'
 import message from './utils/message.vue'
 import evui from './utils/evui.vue'
 import icon from './utils/icon.js'
-import { langset } from './i18n/lang'
 
 export default {
   name: "app",
@@ -60,7 +59,6 @@ export default {
       collapsed: window.innerWidth < 960 ? true : false,
       sidermobile: true,
       currentpanel: 'overview',
-      islangzh: langset.locale.startsWith('zh'),
       piEfhShow: true,
       piEfhPosition: null,
       piEfhDragging: false,

@@ -8,7 +8,7 @@
       <div v-for="(client, id) in clientsitem" :key="id" class="cinfo_item border_top1" :class="{ greenbk: id === $wsrecv.id }" :title="(id === $wsrecv.id ? '当前客户端 ' : '其他客户端 ') + id">{{ client }}</div>
     </div>
     <div class="hoststatus" v-show="sysinfo" title="该部分数据仅在刷新页面时更新">
-      <h4 class="status_title">{{ $t('host_info') }}</h4>
+      <h2 class="status_title">{{ $t('host_info') }}</h2>
       <div class="status_memoryusage">
         <span class="status_item">{{ $t('arch') }}: {{ sysinfo.arch }}</span>
         <span class="status_item">{{ $t('platform') }}: {{ sysinfo.platform }}</span>
@@ -18,13 +18,13 @@
       </div>
     </div>
     <div class="memorystatus">
-      <h4 class="status_title">elecV2P {{ $t('memoryusage') }}<span class="status_toggle" role="button" tabindex="0" :aria-label="statussendflag ? '暂停更新' : '保持传输'" @click="statusSendToggle()" :title="statussendflag ? '暂停更新' : '保持传输'" v-html="statussendflag ? icon.stop : icon.plays"></span></h4>
+      <h2 class="status_title">elecV2P {{ $t('memoryusage') }}<span class="status_toggle" role="button" tabindex="0" :aria-label="statussendflag ? '暂停更新' : '保持传输'" @click="statusSendToggle()" :title="statussendflag ? '暂停更新' : '保持传输'" v-html="statussendflag ? icon.stop : icon.plays"></span></h2>
       <div class="status_memoryusage">
         <span v-for="(value, key) in memoryusage" :key="key" class="status_item">{{ key }}: {{ value }}</span>
       </div>
     </div>
     <div class="jsrunstatus" v-if="jsruntotal">
-      <h4 class="status_title">{{ $t('jsruntimes') }} - {{ jsruntotal }}</h4>
+      <h2 class="status_title">{{ $t('jsruntimes') }} - {{ jsruntotal }}</h2>
       <div class="status_jsdetail" @click.prevent="logGate($event)">
         <span class="status_item cursor" v-for="(value, key) in jsrundetail" :key="key" role="button" tabindex="0" data-method="open" :data-param="key">{{ key }}: {{ value }}</span>
       </div>
@@ -129,6 +129,7 @@ export default {
   margin: 0;
   padding: 0 5px;
   word-break: break-word;
+  font-size: 1em;
   color: var(--main-fc);
 }
 

@@ -243,6 +243,7 @@ noscript {
 .title_inline {
   width: 100%;
   border-bottom: 1px solid;
+  font-size: 1em;
 }
 .title_close {
   height: 100%;

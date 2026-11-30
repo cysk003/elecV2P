@@ -1,9 +1,9 @@
 <template>
   <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse }" @keydown.ctrl.83.prevent.stop="webuiSave()">
-    <h4 class="setting_title">
+    <h2 class="setting_title">
       <span class="title_main">webUI {{ $t('setting_of') }}</span>
       <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
-    </h4>
+    </h2>
     <div class="border setting setting--inline" v-show="!collapse">
       <div class="eflex">
         <label :title="$t('custom_logo')">{{ $t('custom_logo') }}</label>
@@ -14,7 +14,7 @@
       <button class="elecBtn w120" @click.prevent="logoSave()">{{ $t('save') }}</button>
     </div>
     <div class="border setting setting--inline" v-show="!collapse">
-      <h4 class="title_inline" :title="$t('navbar_settings')">{{ $t('navbar_settings') }}</h4>
+      <h3 class="title_inline" :title="$t('navbar_settings')">{{ $t('navbar_settings') }}</h3>
       <ul class="eflex eflex--wrap emargin">
         <li class="menunav_item" v-for="(nav, key) in menulist" :key="key">
           <label>{{ key.toUpperCase() }}: {{ $t('name') }}</label>

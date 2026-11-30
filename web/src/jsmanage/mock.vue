@@ -1,9 +1,9 @@
 <template>
   <div class="mock" :class="{ 'mock--collapsed': collapse }">
-    <h4 class="title title--mock">
+    <h2 class="title title--mock">
       <span class="title_main">{{ $ta('mock', 'HTTP', 'request') }}</span>
       <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
-    </h4>
+    </h2>
     <div class="eflex eflex--wrap">
       <select class="elecTable_select w120 emargin--top" v-model="method">
         <option>GET</option>

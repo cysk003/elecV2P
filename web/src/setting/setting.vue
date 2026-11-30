@@ -1,6 +1,6 @@
 <template>
   <section @keydown.ctrl.83.prevent.stop="saveAll()">
-    <header class="header">{{ $t('setting') }}</header>
+    <h1 class="header">{{ $t('setting') }}</h1>
     <main class="content">
       <div class="setting setting--home">
         <div class="wp50 minw320 eflex_grow1" @keydown.ctrl.83.prevent.stop="homepageSave()">
@@ -59,13 +59,13 @@
         </div>
       </div>
       <div class="setting" :class="{ 'setting--collapsed': collapse.notify }">
-        <h4 class="setting_title">
+        <h2 class="setting_title">
           <div class="title_main">
             <a href="https://github.com/elecV2/elecV2P-dei/tree/master/docs/07-feed&notify.md" target="elecV2PDoc" class="cursor--help main_fc">{{ $ta('notify', 'setting_of') }}</a>
             <span class="mleft30 cursor" role="button" tabindex="0" :aria-label="$t('test')" @click="feedTest()" title="点击进行测试(先保存)" v-html="icon.plays"></span>
           </div>
           <span class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.notify }" role="button" tabindex="0" :aria-expanded="!collapse.notify" :aria-label="collapse.notify ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')" @click="collapse.notify=!collapse.notify"></span>
-        </h4>
+        </h2>
         <div class="setting--notify">
           <label class="setting_label">
             <a href="https://help.ifttt.com/hc/en-us/articles/115010230347-Webhooks-service-FAQ" target="_blank" class="cursor--help">IFTTT</a> KEY：</label>
@@ -119,10 +119,10 @@
         </div>
       </div>
       <div class="setting" :class="{ 'setting--collapsed': collapse.other }" @keydown.ctrl.83.prevent.stop="mergeSave()">
-        <h4 class="setting_title">
+        <h2 class="setting_title">
           <span class="title_main">{{ $ta('default', 'notify', 'setting_of') }}</span>
           <span class="title_collapse" @click="collapse.other=!collapse.other" :class="{ 'title_collapse--collapsed': collapse.other }" role="button" tabindex="0" :aria-expanded="!collapse.other" :aria-label="collapse.other ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
-        </h4>
+        </h2>
         <div class="setting setting--other">
           <div class="eflex eflex--wrap w100">
             <span class="tip">默认通知内容包括：定时任务开始与停止，脚本运行达到指定次数等</span>
@@ -156,10 +156,10 @@
         <button @click="mergeSave()" class="elecBtn elecBtn--stlong">{{ $t('save') }}</button>
       </div>
       <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse.runjs }" @keydown.ctrl.83.prevent.stop="runjsSave()">
-        <h4 class="setting_title">
+        <h2 class="setting_title">
           <span class="title_main">{{ $ta('script', 'run', 'setting_of') }}</span>
           <span class="title_collapse" @click="collapse.runjs=!collapse.runjs" :class="{ 'title_collapse--collapsed': collapse.runjs }" role="button" tabindex="0" :aria-expanded="!collapse.runjs" :aria-label="collapse.runjs ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
-        </h4>
+        </h2>
         <div class="setting--other"><div class="eflex eflex--wrap w100">
           <div>
             <label title="0 ms 表示不设定超时时间">TIMEOUT(ms): </label>
@@ -204,10 +204,10 @@
       <security :config="CONFIG_SECURITY" />
       <env :config="CONFIG_env" />
       <div :class="{ 'setting--collapsed': collapse.init }" class="setting setting--init">
-        <h4 class="setting_title">
+        <h2 class="setting_title">
           <span class="title_main" title="重启后生效">初始化相关设置</span>
           <span @click="collapse.init=!collapse.init" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse.init }" role="button" tabindex="0" :aria-expanded="!collapse.init" :aria-label="collapse.init ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
-        </h4>
+        </h2>
         <div class="setting setting--inline" @keydown.ctrl.83.prevent.stop="initSave()">
           <div class="eflex">
             <label class="setting_label">启动时检测新版本:</label>

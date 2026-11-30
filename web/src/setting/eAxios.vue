@@ -1,9 +1,9 @@
 <template>
   <div class="setting setting--vflex" :class="{ 'setting--collapsed': collapse }" @keydown.ctrl.83.prevent.stop="eAxiosSave()">
-    <h4 class="setting_title">
+    <h2 class="setting_title">
       <span class="title_main">{{ $ta('web', 'request', 'setting_of') }}</span>
       <span @click="collapse=!collapse" class="title_collapse" :class="{ 'title_collapse--collapsed': collapse }" role="button" tabindex="0" :aria-expanded="!collapse" :aria-label="collapse ? $t('a11y_expand_panel') : $t('a11y_collapse_panel')"></span>
-    </h4>
+    </h2>
     <div class="w100" v-show="!collapse"><div class="setting setting--inline">
       <div>
         <label>TIMEOUT(ms): </label>
