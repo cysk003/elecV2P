@@ -388,6 +388,7 @@
       padding: 6px 10px; margin: 4px 0; line-height: 1.5; max-height: 260px; overflow-y: auto;
     }
     .msg .stream-text { white-space: pre-wrap; word-break: break-word; line-height: 1.7; }
+    .stream-par.reasoning { color: #a78bfa; font-style: italic; opacity: .75; font-size: 13px; }
     .cursor { display: inline-block; width: 7px; height: 16px; background: var(--ac); animation: blink .7s infinite; vertical-align: text-bottom; margin-left: 2px; }
     /* 右侧 prompt 时间线：每个用户提问一个圆点，悬停显示完整 prompt */
     .prompt-timeline {
@@ -425,22 +426,6 @@
       box-shadow: 0 10px 28px rgba(0,0,0,.45);
     }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
-    .reasoning { margin-bottom: 8px; }
-    .reasoning summary {
-      font-size: 12px; color: var(--fc2); cursor: pointer; user-select: none;
-      padding: 2px 0; list-style: none; display: flex; align-items: center; gap: 4px;
-    }
-    .reasoning[open] summary { padding-bottom: 4px; }
-    .reasoning summary::before { content: '> '; color: var(--fc3); font-family: monospace; }
-    .reasoning[open] summary::before { content: 'v '; }
-    .reasoning-body {
-      font-size: 12px; color: var(--fc2); background: transparent;
-      padding: 8px 10px; border-radius: 6px; margin-top: 4px; line-height: 1.5;
-      max-height: 300px; overflow-y: auto;
-    }
-    /* reasoning 内容按 markdown 渲染，容器不再强制等宽/预换行 */
-    .reasoning-body .stream-par { white-space: normal; font-family: inherit; }
-    .reasoning-body .stream-text { font-family: 'Cascadia Code','Fira Code','Consolas',monospace; }
     .overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 99;
       opacity: 0; pointer-events: none; transition: opacity .25s;
@@ -1132,8 +1117,7 @@
       <template v-if="m.role === 'user'"><pre style="margin:0;font-family:inherit;font-size:inherit;line-height:1.7;white-space:pre-wrap;word-break:break-word;background:none;border:none;padding:0;color:inherit;">{{ m.content }}</pre></template>
       <template v-else>
         <div v-for="(p, pi) in m.parts" :key="pi">
-          <div v-if="p.t === 'ref'" :class="['ref', p.cls || refClass(p.c), p.running ? 'generating' : '']" :style="p.cls === 'reasoning' && p.body ? 'cursor: pointer;' : ''" @click="p.cls === 'reasoning' && p.body ? (p.open = p.open === undefined ? false : !p.open) : null">{{ p.c }}<button v-if="p.stopping" class="run-stop" disabled>Stopping…</button><button v-else-if="p.stop" class="run-stop" @click.stop="stopTool(p)" title="只停止这条命令，随后继续运行">Stop</button><span v-if="p.running" class="run-dot"></span></div>
-          <div v-if="p.t === 'ref' && p.cls === 'reasoning' && p.body && p.open !== false" class="reasoning-body" @scroll="reasoningScroll($event)" @wheel="onUserScroll" @touchstart="onUserScroll" @touchmove="onUserScroll" @mousedown="onUserScroll"><div v-for="(v, vi) in mdViews(p, m.streaming)" :key="vi" class="stream-par"><pre v-if="v.plain" class="stream-text">{{ v.text }}</pre><div v-else v-html="v.html"></div></div></div>
+          <div v-if="p.t === 'ref'" :class="['ref', p.cls || refClass(p.c), p.running ? 'generating' : '']">{{ p.c }}<button v-if="p.stopping" class="run-stop" disabled>Stopping…</button><button v-else-if="p.stop" class="run-stop" @click.stop="stopTool(p)" title="只停止这条命令，随后继续运行">Stop</button><span v-if="p.running" class="run-dot"></span></div>
           <pre v-else-if="p.t === 'out'" class="tool-out" @scroll="onToolOutScroll($event)" @wheel="onUserScroll" @touchstart="onUserScroll" @touchmove="onUserScroll" @mousedown="onUserScroll" v-html="renderOutPart(p)"></pre>
           <template v-else-if="p.t === 'text'">
             <div v-for="(v, vi) in mdViews(p, m.streaming)" :key="vi" class="stream-par" :class="p.cls || ''">
@@ -1601,10 +1585,8 @@
       },
       mdViews(p, streaming) {
         if (!p) return []
-        // reasoning 块也走 markdown 渲染（body 为内容）；其余类型不处理
-        const isReason = p.t === 'ref' && p.cls === 'reasoning'
-        if (p.t !== 'text' && !isReason) return []
-        const c = ((isReason ? p.body : p.c) || '').replace(/\r\n/g, '\n')
+        if (p.t !== 'text') return []
+        const c = (p.c || '').replace(/\r\n/g, '\n')
         // 按 part 缓存：内容/streaming 未变直接复用，避免每次重渲都拆块解析全部历史消息
         const cached = partViewCache.get(p)
         if (cached && cached.src === c && cached.streaming === streaming) return cached.views
@@ -3007,51 +2989,31 @@
         let sessionChanged = false
         if (this.currentModel) this.ctxModel = this.currentModel
 
-        let textBuf = ''
-        let textFlush = null
-        let reasonBuf = ''
-        let reasonFlush = null
-        let curReason = null // 当前打开的 reasoning 块（HTML ref part）
+        // 正文和 reasoning 合并成一套文本流：用 cls 区分，16ms 一帧提交；
+        // 这样 reasoning 和正文一样连续追加，不再分成两个 ref/body 块。
+        let pendingText = ''
+        let pendingCls = null
+        let textTimer = null
         let curRunning = null // 当前点亮运行指示灯的 ref part
         let curRetrying = null // 当前处于 retrying 动画的 ref part
-        // 收尾当前 reasoning 块：把剩余缓冲写入它，标记关闭，后续内容另起新块
-        const closeReason = () => {
-          if (reasonBuf) {
-            if (curReason) curReason.body = (curReason.body || '') + reasonBuf
-            else {
-              el.parts.push({ t: 'ref', c: '✱ reasoning', cls: 'reasoning', body: reasonBuf, reasonBody: true })
-              // 从响应式数组取回 proxy，否则后续直接改 body 不会触发更新
-              curReason = el.parts[el.parts.length - 1]
-            }
-            reasonBuf = ''
-          }
-          if (curReason) curReason.closed = true
-          curReason = null
-        }
-        const flushReasoning = () => {
-          if (reasonFlush) { clearTimeout(reasonFlush); reasonFlush = null }
-          if (!reasonBuf) return
-          if (!curReason || curReason.closed) {
-            el.parts.push({ t: 'ref', c: '✱ reasoning', cls: 'reasoning', body: '', reasonBody: true })
-            curReason = el.parts[el.parts.length - 1]
-          }
-          curReason.body = (curReason.body || '') + reasonBuf
-          reasonBuf = ''
-          self.scrollReasoningBottom()
-          self.scrollBottom()
-        }
         const flushText = () => {
-          flushReasoning()
-          if (textFlush) { clearTimeout(textFlush); textFlush = null }
-          if (!textBuf) return
+          if (textTimer) { clearTimeout(textTimer); textTimer = null }
+          if (!pendingText) return
+          const cls = pendingCls || ''
           const last = el.parts[el.parts.length - 1]
-          if (last && last.t === 'text') {
-            last.c += textBuf
-          } else {
-            el.parts.push({ t: 'text', c: textBuf })
-          }
-          textBuf = ''
+          if (last && last.t === 'text' && (last.cls || '') === cls) last.c += pendingText
+          else el.parts.push({ t: 'text', c: pendingText, cls: cls })
+          pendingText = ''
+          pendingCls = null
           self.scrollBottom()
+        }
+        const queueText = (content, cls) => {
+          if (!content) return
+          const c = cls || ''
+          if (pendingText && pendingCls !== c) flushText()
+          pendingText += content
+          pendingCls = c
+          if (!textTimer) textTimer = setTimeout(flushText, 16)
         }
 
         const onMsg = (data) => {
@@ -3136,19 +3098,12 @@
                     callId: data.callId, runId: data.runId
                   })
                 }
-              } else if (data.cls === 'reasoning' && data.content.indexOf('✱') === 0) {
-                // 新的 reasoning 块开始：先收尾上一个块，本块内容稍后由 flushReasoning 另起新块
-                closeReason()
               } else {
-                // reasoning done 行 / 工具 / 信息等显示行：先收尾尚未结束的 reasoning 块，避免内容串块
-                closeReason()
                 el.parts.push({ t: 'ref', c: data.content, cls: data.cls || '' })
               }
             }
             if (data.type === 'reasoning') {
-              flushText()
-              reasonBuf += data.content || ''
-              if (!reasonFlush) reasonFlush = setTimeout(flushReasoning, 50)
+              queueText(data.content, 'reasoning')
             }
             if (data.type === 'out') {
               flushText()
@@ -3157,8 +3112,7 @@
               else el.parts.push({ t: 'out', c: data.content })
             }
             if (data.type === 'text') {
-              textBuf += data.content
-              if (!textFlush) textFlush = setTimeout(flushText, 50)
+              queueText(data.content, '')
             }
             if (data.type === 'todo') {
               self.todos = data.data || []
@@ -3651,23 +3605,6 @@
       retryInstall() {
         const self = this
         self.startInstall()
-      },
-      reasoningScroll(ev) {
-        // 同消息区：只在这里恢复跟随，暂停交给 onUserScroll 的用户操作判定
-        const el = ev.target
-        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) el.__stick = true
-      },
-      scrollReasoningBottom() {
-        if (this.scrollPending) return
-        this.scrollPending = true
-        this.$nextTick(() => {
-          this.scrollPending = false
-          const els = document.querySelectorAll('.reasoning-body')
-          if (!els.length) return
-          const el = els[els.length - 1]
-          if (el.__stick === undefined) el.__stick = true
-          if (el.__stick) el.scrollTop = el.scrollHeight
-        })
       },
       initApp() {
         if (_inited) return
@@ -4696,6 +4633,15 @@ $fend('pi_delete_session', (data) => {
   }
 })
 
+// session JSONL 只存 thinking / toolCall / toolResult，不存实时 done 行；
+// 重开时按同样的格式补回来，保持和流式输出一致。
+const toolDonePart = (name, isError, durationMs) => {
+  const secs = durationMs ? Math.floor(Number(durationMs) / 1000) : 0
+  const elapsed = secs > 0 ? ' (' + secs + 's)' : ''
+  const tname = String(name || 'tool')
+  return { t: 'ref', c: (isError ? '✗ ' : '✓ ') + tname + (isError ? ' failed' : ' done') + elapsed, cls: 'tool' }
+}
+
 const convFromFile = (full) => {
   const lines = fs.readFileSync(full, 'utf8').split('\n')
   const entries = []
@@ -4777,7 +4723,20 @@ const convFromFile = (full) => {
       if (curAsst) {
         let text = ''
         for (const p of parts) if (p && p.type === 'text') text += (p.text || '')
-        if (text) curAsst.parts.push({ t: 'out', c: maskSecrets(text) })
+        const callId = msg.toolCallId || msg.toolName || ''
+        const ins = []
+        if (text) ins.push({ t: 'out', c: maskSecrets(text) })
+        ins.push(toolDonePart(msg.toolName, msg.isError, msg.durationMs))
+        // 插到对应工具调用行之后；后续 toolCall 自然后移，顺序和实时输出一致
+        let anchor = -1
+        if (callId) {
+          for (let i = curAsst.parts.length - 1; i >= 0; i--) {
+            const q = curAsst.parts[i]
+            if (q && q.t === 'ref' && q.callId === callId) { anchor = i; break }
+          }
+        }
+        if (anchor >= 0) curAsst.parts.splice(anchor + 1, 0, ...ins)
+        else for (const k of ins) curAsst.parts.push(k)
       }
       continue
     }
@@ -4792,11 +4751,15 @@ const convFromFile = (full) => {
     for (const p of parts) {
       if (!p) continue
       if (p.type === 'text' && p.text) plist.push({ t: 'text', c: p.text })
-      else if (p.type === 'thinking' && p.thinking) plist.push({ t: 'ref', c: '✱ reasoning', cls: 'reasoning', body: p.thinking })
+      else if (p.type === 'thinking' && p.thinking) {
+        plist.push({ t: 'ref', c: '✱ reasoning', cls: 'reasoning' })
+        plist.push({ t: 'text', c: p.thinking, cls: 'reasoning' })
+        plist.push({ t: 'ref', c: '✓ reasoning done', cls: 'reasoning' })
+      }
       else if (p.type === 'toolCall') {
         const arg = toolArg(p.arguments || {})
         const ref = toolCallRef(p.name || 'tool', arg)
-        plist.push({ t: 'ref', c: ref.c, cls: ref.cls })
+        plist.push({ t: 'ref', c: ref.c, cls: ref.cls, callId: p.id || p.toolCallId || '' })
       }
     }
     if (msg.errorMessage) plist.push({ t: 'text', c: 'Error: ' + msg.errorMessage, cls: 'err-text' })
@@ -5003,8 +4966,9 @@ $fend('start', (data) => {
   const seenTools = {}
   const lastToolOut = {}
   // reasoning 块开关：同一消息内可能有多次 thinking（contentIndex 可能复用），
-  // 用单一「当前是否打开」标志保证：每块只发一次「✱ reasoning」，
-  // 不会因 ci 复用而漏掉后面的块。收尾时只复位标志，不额外输出「done」行（后台 session 里也不存在该行）。
+  // 用单一「当前是否打开」标志保证：每块只发一次「✱ reasoning」；
+  // 正文走 text（cls=''），reasoning delta 走 reasoning（前端 cls='reasoning'），
+  // 收尾发「✓ reasoning done」；重开 session 时由 convFromFile 补同一组行。
   let reasoningOpen = false
   const reasonBegin = () => {
     if (!reasoningOpen) {
