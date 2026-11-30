@@ -361,8 +361,6 @@
     .msg .ref.edit { border-left-color: #f80; }
     .msg .ref.act { border-left-color: #fd0; }
     .msg .ref.reasoning { border-left-color: #a78bfa; font-style: italic; }
-    .msg .ref.question { border-left-color: #fa0; white-space: pre-wrap; }
-    .msg .ref.answer { border-left-color: #0c8; white-space: pre-wrap; }
     .msg .ref .run-dot {
       display: inline-block; width: 7px; height: 7px; border-radius: 50%;
       background: var(--ac); margin-left: 8px; vertical-align: middle;
@@ -797,56 +795,10 @@
     }
     .notify.success { background: var(--ok); }
     .notify.show { opacity: 1; pointer-events: auto; }
-    .todo-panel {
-      flex-shrink: 0; max-height: 140px; overflow-y: auto;
-      background: transparent; border-top: 1px solid var(--bd);
-      padding: 8px 16px; font-size: 12px; color: var(--fc2);
-    }
-    .todo-panel .todo-head { font-size: 11px; color: var(--fc3); margin-bottom: 4px; }
-    .todo-item { padding: 2px 0; }
-    .todo-item .td { color: var(--fc3); margin-right: 6px; }
-    .todo-item .do { color: var(--ac); margin-right: 6px; }
-    .todo-item .done { text-decoration: line-through; color: var(--fc3); }
     .stream-par.err-text { color: var(--del); }
     .stream-par.err-text pre, .stream-par.err-text code { color: var(--del); }
     .msg .meta.ok { color: var(--ok); }
     .msg .meta.err { color: var(--del); }
-    .question-panel {
-      flex-shrink: 0; background: transparent; border-top: 1px solid var(--bd);
-      padding: 10px 16px; max-height: 45%; overflow-y: auto;
-    }
-    .question-panel .q-item { margin-bottom: 12px; }
-    .question-panel .q-header { font-size: 11px; color: var(--ac); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2px; }
-    .question-panel .q-text { font-size: 14px; color: var(--fc); margin: 2px 0 8px; }
-    .q-opt {
-      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-      border: 1px solid var(--bd); border-radius: 8px; cursor: pointer;
-      margin-bottom: 6px; background: var(--bk3); transition: all .15s;
-    }
-    .q-opt:hover { border-color: var(--ac); }
-    .q-opt.sel { border-color: var(--ac); background: rgba(88,166,255,.12); }
-    .q-opt .q-check {
-      width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--fc3);
-      flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-      font-size: 11px; color: #000;
-    }
-    .q-opt.sel .q-check { background: var(--ac); border-color: var(--ac); }
-    .q-opt .q-label { font-weight: bold; color: var(--fc); }
-    .q-opt .q-desc { color: var(--fc2); font-size: 12px; }
-    .q-custom { display: flex; gap: 8px; margin: 6px 0; }
-    .q-custom input {
-      flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--bd);
-      background: var(--bk3); color: var(--fc); font-size: 16px; outline: none;
-    }
-    .q-custom input:focus { border-color: var(--ac); }
-    .q-actions { display: flex; gap: 8px; margin-top: 8px; }
-    .q-actions button {
-      padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 13px;
-    }
-    .q-submit { background: var(--ac); color: #000; font-weight: bold; border: 1px solid var(--ac); }
-    .q-submit:disabled { opacity: .5; cursor: not-allowed; }
-    .q-reject { background: var(--bk3); color: var(--fc2); border: 1px solid var(--bd); }
-    .q-reject:hover { color: var(--fc); border-color: var(--fc3); }
     /* 移动端：吸附式玻璃底栏，页面铺到物理底部，输入框保持 16px 字号避免 iOS 缩放 */
     @media (max-width: 640px) {
       :root {
@@ -866,7 +818,6 @@
         gap: 8px; -webkit-overflow-scrolling: touch;
       }
       .msg { max-width: 100%; padding: 8px 10px; }
-      .question-panel, .todo-panel { padding-bottom: 8px; }
       #app { padding-bottom: var(--dock-space); }
       /* 吸附式底栏：玻璃铺满底部圆角和安全区，输入行留在其上方 */
       .cmd-wrap {
@@ -1152,34 +1103,6 @@
   <div ref="promptTipEl" v-if="promptTip.show" class="prompt-tip" :style="promptTipStyle"
        @mouseenter="keepPromptTip" @mouseleave="hidePromptTip">{{ promptTip.text }}</div>
 
-  <div class="todo-panel" v-if="todos.length">
-    <div class="todo-head">TODO</div>
-    <div v-for="(t, ti) in todos" :key="ti" class="todo-item">
-      <span class="td">{{ t.status==='completed' ? '✓' : t.status==='in_progress' ? '◐' : '○' }}</span>
-      <span :class="{done: t.status==='completed'}">{{ t.content }}</span>
-    </div>
-  </div>
-
-  <div class="question-panel" v-if="question">
-    <div v-for="(q, qi) in question.questions" :key="qi" class="q-item">
-      <div class="q-header">{{ q.header || 'Question' }}</div>
-      <div class="q-text">{{ q.question }}</div>
-      <div v-for="(opt, oi) in q.options" :key="oi" class="q-opt"
-           :class="{sel: qSel[qi] && qSel[qi].indexOf(opt.label) >= 0}" @click="qToggle(qi, opt.label)">
-        <span class="q-check">{{ qSel[qi] && qSel[qi].indexOf(opt.label) >= 0 ? '✓' : '' }}</span>
-        <span class="q-label">{{ opt.label }}</span>
-        <span class="q-desc">{{ opt.description }}</span>
-      </div>
-      <div class="q-custom" v-if="q.custom !== false">
-        <input type="text" v-model="qCustom[qi]" placeholder="Type a custom answer..." @keydown.enter.prevent="qSubmit">
-      </div>
-    </div>
-    <div class="q-actions">
-      <button class="q-submit" @click="qSubmit" :disabled="qSubmitting">Submit</button>
-      <button class="q-reject" @click="qReject">Dismiss</button>
-    </div>
-  </div>
-
   <div class="cmd-wrap" ref="cmdWrap" :class="{ locked: inputLocked }">
     <div class="cmd-dropdown" v-if="cmdOpen && cmdFiltered.length && !inputLocked">
       <div class="cmd-item" v-for="(c, ci) in cmdFiltered" :key="c.name" :class="{active: ci === cmdIdx}" @mousedown.prevent="pickCmd(c)">
@@ -1341,7 +1264,7 @@
       return {
         busy: false, sessionId: '', sessions: [], models: [], currentModel: '',
         isCompact: typeof window !== 'undefined' && window.innerWidth <= 640,
-        deleting: {}, messages: [], inputText: '', todos: [], runId: '',
+        deleting: {}, messages: [], inputText: '', runId: '',
         // 静态命令列表，硬编码避免每次页面加载都发一个请求（原 commands fend 已删）
         commands: [
           { name: 'new', description: 'start a new session' },
@@ -1358,12 +1281,11 @@
         piVersion: '', installOverlay: true, installErr: '', installProgress: 'This may take a minute', installLog: [], installCmd: '', installBusy: false,
         ctxUsed: 0, ctxLimit: 0, ctxPct: 0, ctxModel: '',
         compacting: false, compactElapsed: 0, compactTimer: null,
-        question: null, qSel: [], qCustom: [], qSubmitting: false, qEl: null,
         workspace: '', wsBusy: false,
-        sseMain: null, mainReady: false, sseHandlers: {}, switching: false,
+        sseHandlers: {}, switching: false,
         providerOverlay: false, providerList: [], providerKeys: {}, providerHidden: {}, providerBusy: false,
         delHideConfirm: { show: false, name: '', provider: null },
-        scrollPending: false, autoStick: true,
+        autoStick: true,
         currentProvider: '', provSeq: 0,
         elecV2PTheme: null, currentTheme: null, themeSelectorOpen: false, themeNavIdx: 0,
         customOpen: false, customBusy: false, customEditing: false, customFetchBusy: false,
@@ -1848,16 +1770,6 @@
         else if (e.key === 'Escape') { 
           e.preventDefault(); 
           this.closeSessionPanel() 
-        }
-      },
-      // 添加一个测试方法来验证键盘事件绑定
-      testKeyboardBinding() {
-        const el = this.$refs.sessionListEl
-        if (el) {
-          console.log('Testing keyboard binding...')
-          // 模拟键盘事件
-          const downEvent = new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown' })
-          el.dispatchEvent(downEvent)
         }
       },
       pickTip(text) {
@@ -2987,7 +2899,6 @@
         const startTime = Date.now()
         const runId = Date.now() + '-' + Math.random().toString(36).slice(2, 8)
         this.runId = runId
-        this.todos = []
         let sessionChanged = false
         if (this.currentModel) this.ctxModel = this.currentModel
 
@@ -3116,9 +3027,6 @@
             if (data.type === 'text') {
               queueText(data.content, '')
             }
-            if (data.type === 'todo') {
-              self.todos = data.data || []
-            }
             if (data.type === 'ctx') {
               self.ctxUsed = data.used || 0
               if (data.limit > 0) self.ctxLimit = data.limit
@@ -3141,49 +3049,12 @@
                 // 此时 session_info 可能还没落盘，等 done/error 再静默刷新列表
               }
             }
-            if (data.type === 'question') {
-              self.question = data.data || null
-              self.qSel = []
-              self.qCustom = []
-              if (self.question && self.question.questions) {
-                for (let i = 0; i < self.question.questions.length; i++) {
-                  self.qSel.push([])
-                  self.qCustom.push('')
-                }
-              }
-              flushText()
-              self.qEl = el
-              const qs = (self.question && self.question.questions) || []
-              for (let i = 0; i < qs.length; i++) {
-                const q = qs[i]
-                let line = '❓ ' + (q.header || 'Question') + ': ' + q.question
-                if (Array.isArray(q.options)) {
-                  line += '\n' + q.options.map((o) => '   · ' + o.label).join('\n')
-                }
-                el.parts.push({ t: 'ref', c: line, cls: 'question' })
-              }
-              self.scrollBottom()
-              return
-            }
-            if (data.type === 'question_done') {
-              if (self.question && data.data && self.question.requestID === data.data.requestID) {
-                self.qEl = null
-                self.question = null
-                self.qSel = []
-                self.qCustom = []
-              }
-              return
-            }
             if (data.type === 'done') {
               clearRunning()
               clearRunTimers()
               flushText()
               if (data.content) el.parts.push({ t: 'text', c: data.content })
               el.streaming = false
-              self.qEl = null
-              self.question = null
-              self.qSel = []
-              self.qCustom = []
               delete self.sseHandlers[runId]
               if (!el.stopped) {
                 let meta = Math.round((Date.now() - startTime) / 1000) + 's'
@@ -3204,7 +3075,6 @@
               }
               self.busy = false
               self.runId = ''
-              self.todos = []
               // 新会话的标题来自 session_info，done 时已落盘；静默刷新让顶部栏从 session id 变成 prompt
               if (sessionChanged) {
                 sessionChanged = false
@@ -3219,9 +3089,6 @@
               flushText()
               el.streaming = false
               el.errored = true
-              self.question = null
-              self.qSel = []
-              self.qCustom = []
               if (sessionChanged) {
                 sessionChanged = false
                 self.loadSessions(true).catch(() => {})
@@ -3233,7 +3100,6 @@
                 delete self.sseHandlers[runId]
                 self.busy = false
                 self.runId = ''
-                self.todos = []
                 self.scrollBottom()
                 return
               }
@@ -3245,7 +3111,6 @@
               delete self.sseHandlers[runId]
               self.busy = false
               self.runId = ''
-              self.todos = []
               self.scrollBottom()
               return
             }
@@ -3261,7 +3126,6 @@
             el.parts = [{ t: 'text', c: 'Error: ' + (data.error || 'failed to start'), cls: 'err-text' }]
             self.busy = false
             self.runId = ''
-            self.todos = []
             delete self.sseHandlers[runId]
             self.scrollBottom()
           } else if (data.sessionId) {
@@ -3285,7 +3149,6 @@
           }
           self.busy = false
           self.runId = ''
-          self.todos = []
           delete self.sseHandlers[runId]
           self.scrollBottom()
         })
@@ -3329,80 +3192,11 @@
           self.showNotify('stop command error: ' + e.message, 'error')
         })
       },
-      qToggle(qi, label) {
-        if (!this.question || this.qSubmitting) return
-        const q = this.question.questions[qi]
-        const cur = (this.qSel[qi] || []).slice()
-        const idx = cur.indexOf(label)
-        if (idx >= 0) cur.splice(idx, 1)
-        else cur.push(label)
-        this.qSel[qi] = q.multiple ? cur : cur.slice(-1)
-        this.qSel = this.qSel.slice()
-      },
-      qSubmit() {
-        const self = this
-        if (!this.question || this.qSubmitting) return
-        const answers = this.question.questions.map((q, qi) => {
-          const arr = (this.qSel[qi] || []).slice()
-          const custom = (this.qCustom[qi] || '').trim()
-          if (custom && q.custom !== false && arr.indexOf(custom) < 0) arr.push(custom)
-          return arr
-        })
-        this.qSubmitting = true
-        const qData = this.question
-        this.fetchFend('question_reply', { requestID: this.question.requestID, sessionID: this.question.sessionID, answers: answers }, 15000).then((data) => {
-          self.qSubmitting = false
-          if (data && data.ok) {
-            if (self.qEl && qData && Array.isArray(qData.questions)) {
-              const lines = qData.questions.map((q, qi) => {
-                const arr = (self.qSel[qi] || []).slice()
-                const custom = (self.qCustom[qi] || '').trim()
-                if (custom && q.custom !== false && arr.indexOf(custom) < 0) arr.push(custom)
-                return '✔ ' + (q.header || 'Answer') + ': ' + (arr.length ? arr.join(', ') : '(no selection)')
-              })
-              self.qEl.parts.push({ t: 'ref', c: lines.join('\n'), cls: 'answer' })
-            }
-            self.qEl = null
-            self.question = null
-            self.qSel = []
-            self.qCustom = []
-          } else {
-            self.showNotify('Reply failed: ' + ((data && data.error) || 'unknown'), 'error')
-          }
-        }).catch((e) => {
-          self.qSubmitting = false
-          self.showNotify('Reply failed: ' + e.message, 'error')
-        })
-      },
-      qReject() {
-        const self = this
-        if (!this.question || this.qSubmitting) return
-        this.qSubmitting = true
-        this.fetchFend('question_reject', { requestID: this.question.requestID }, 15000).then((data) => {
-          self.qSubmitting = false
-          if (data && data.ok) {
-            if (self.qEl) self.qEl.parts.push({ t: 'ref', c: '✖ question dismissed', cls: 'answer' })
-            self.qEl = null
-            self.question = null
-            self.qSel = []
-            self.qCustom = []
-          } else {
-            self.showNotify('Reject failed: ' + ((data && data.error) || 'unknown'), 'error')
-          }
-        }).catch((e) => {
-          self.qSubmitting = false
-          self.showNotify('Reject failed: ' + e.message, 'error')
-        })
-      },
       clearChat() {
         // 只清空前端的显示内容，不开启新 session
         this.stopSpeak()
         this.messages = []
         this.autoStick = true
-        this.qEl = null
-        this.question = null
-        this.qSel = []
-        this.qCustom = []
         this.ctxUsed = 0
         this.ctxPct = 0
       },
@@ -3777,14 +3571,10 @@
       }
 
       const mainEs = new EventSource('/sse/elecV2P/pi-main')
-      self.sseMain = mainEs
       mainEs.onmessage = (e) => {
         try {
           const d = JSON.parse(e.data)
-          if (d.type === 'init') {
-            self.mainReady = true
-            return
-          }
+          if (d.type === 'init') return
           if (d.runId) {
             if (self.sseHandlers[d.runId]) self.sseHandlers[d.runId](d)
             return

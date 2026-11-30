@@ -186,7 +186,7 @@
     .ctx-bar.warn i { background: #e3b341; }
     .ctx-bar.danger i { background: var(--del); }
     .ctx-num { font-family: 'Cascadia Code', Consolas, monospace; }
-    #modelDropdown { left: 0; right: auto; }
+    #modelDropdown { left: 0; right: auto; overflow: hidden; }
     .dropdown {
       position: absolute; top: 100%; left: 0; margin-top: 4px;
       background: var(--bk2); border: 1px solid var(--bd); border-radius: 8px;
@@ -195,6 +195,11 @@
     }
     .header-session .dropdown { left: 50%; right: auto; transform: translateX(-50%); }
     .dropdown.show { display: block; }
+    #modelDropdown.show { display: flex; flex-direction: column; }
+    .dropdown .model-list {
+      flex: 1 1 auto; min-height: 0;
+      overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable;
+    }
     .dropdown .d-item {
       padding: 7px 12px; cursor: pointer; border-bottom: 1px solid var(--bd);
       transition: background .15s;
@@ -208,12 +213,13 @@
     .dropdown .d-more { padding: 8px 12px; text-align: center; font-size: 12px; color: var(--ac); cursor: pointer; border-top: 1px solid var(--bd); }
     .dropdown .d-more:hover { background: var(--bk3); }
     .dropdown .model-foot {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 8px 12px; border-top: 1px solid var(--bd); position: sticky; bottom: 0;
+      display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+      padding: 8px 12px; border-top: 1px solid var(--bd);
       background: var(--bk2);
     }
-    .dropdown .model-count { font-size: 11px; color: var(--fc3); }
-    .dropdown .model-refresh { font-size: 12px; color: var(--ac); cursor: pointer; }
+    .dropdown .model-count { flex: 1 1 0; min-width: 0; font-size: 11px; color: var(--fc3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dropdown .model-add { flex: 0 0 auto; }
+    .dropdown .model-refresh { flex: 1 1 0; min-width: 48px; text-align: right; font-size: 12px; color: var(--ac); cursor: pointer; white-space: nowrap; }
     .dropdown .model-refresh:hover { text-decoration: underline; }
     .dropdown .model-refresh.busy { color: var(--fc3); cursor: default; text-decoration: none; }
     .messages {
@@ -832,17 +838,20 @@
       <span class="dropdown-trigger" @click.stop="toggleDropdown('model')" title="Click to select model">
         <span>{{ currentModel || 'auto' }}</span> <span class="arr">&#9660;</span>
         <div class="dropdown" id="modelDropdown" :class="{show: dropdown==='model'}" @click.stop>
-          <div class="d-item" :class="{active: !currentModel}" @click="selectModel('')">
-            <div class="d-title">auto</div><div class="d-sub">default model</div>
-          </div>
-          <div v-if="!cleanModels.length" class="d-item" :class="{active: currentModel==='opencode'}" @click="selectModel('opencode')">
-            <div class="d-title">opencode — OpenCode Zen</div><div class="d-sub">default · free zen models (big-pickle etc.)</div>
-          </div>
-          <div v-for="m in cleanModels" :key="m" class="d-item" :class="{active: m===currentModel}" @click="selectModel(m)">
-            <div class="d-title">{{ m }}</div>
+          <div class="model-list">
+            <div class="d-item" :class="{active: !currentModel}" @click="selectModel('')">
+              <div class="d-title">auto</div><div class="d-sub">default model</div>
+            </div>
+            <div v-if="!cleanModels.length" class="d-item" :class="{active: currentModel==='opencode'}" @click="selectModel('opencode')">
+              <div class="d-title">opencode — OpenCode Zen</div><div class="d-sub">default · free zen models (big-pickle etc.)</div>
+            </div>
+            <div v-for="m in cleanModels" :key="m" class="d-item" :class="{active: m===currentModel}" @click="selectModel(m)">
+              <div class="d-title">{{ m }}</div>
+            </div>
           </div>
           <div class="model-foot">
             <span class="model-count">{{ cleanModels.length }} models</span>
+            <button class="model-add" @click="openLogin()" title="Login with an API key">add</button>
             <span class="model-refresh" :class="{busy: modelLoading}" @click="refreshModels" title="Re-fetch model list">{{ modelLoading ? '刷新中…' : '刷新' }}</span>
           </div>
         </div>
@@ -870,7 +879,6 @@
         <span class="ctx-num">{{ ctxLabel }}</span><span class="ctx-pct"> · {{ ctxPct }}%</span>
       </span>
       <button class="mode-btn" :class="{run: runMode==='run'}" @click="toggleRunMode()" :title="runMode==='run' ? 'opencode run mode — one-shot per message, no resident server' : 'opencode serve mode — resident server, falls back to run'">{{ runMode === 'run' ? 'run' : 'serve' }}</button>
-      <button @click="openLogin()" title="Login with an API key">key</button>
       <button @click="compactChat()">compact</button>
     </div>
   </div>
@@ -2114,6 +2122,7 @@ document.addEventListener('DOMContentLoaded', function () {
       },
       openLogin() {
         const self = this
+        this.dropdown = ''
         this.loginOverlay = true
         this.loginErr = ''
         if (this.loginFetched) return
