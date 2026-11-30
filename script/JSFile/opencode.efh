@@ -1119,7 +1119,7 @@ document.addEventListener('DOMContentLoaded', function () {
           { id: 'deepseek', name: 'deepseek', hint: '' },
           { id: 'groq', name: 'groq', hint: '' },
         ],
-        sseMain: null, mainReady: false, sseHandlers: {}, switching: false,
+        sseMain: null, mainReady: false, sseChannel: '', sseHandlers: {}, switching: false,
         _lastRunSession: '', _lastPrompt: '', _sessionsAt: 0, _sessionsReq: null
       }
     },
@@ -1844,7 +1844,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         self.sseHandlers[runId] = onMsg
 
-        this.fetchFend('start', { prompt: prompt, runId: runId, session: this.sessionId, model: this.currentModel }, 120000).then((data) => {
+        this.fetchFend('start', { prompt: prompt, runId: runId, session: this.sessionId, model: this.currentModel, sseChannel: this.sseChannel }, 120000).then((data) => {
           startAckAt = Date.now() - tSend
           tlog('start request acknowledged', startAckAt)
           if (data.perf && timingOn) console.debug('[oc timing] backend start perf', data.perf)
@@ -2031,9 +2031,9 @@ document.addEventListener('DOMContentLoaded', function () {
         this.installLog = []
         this.installCmd = ''
         this.installProgress = 'This may take a minute'
-        // 安装进度复用 opencode-main SSE（sseMain），不再另开随机通道；
+        // 安装进度复用本次连接专属的 opencode-main-runID SSE，不再另开随机通道；
         // 后端消息带 install: true 标记，由 mainEs.onmessage 路由到 onInstallMsg
-        this.fetchFend('ensure_opencode', {}, 120000).then((data) => {
+        this.fetchFend('ensure_opencode', { sseChannel: this.sseChannel }, 120000).then((data) => {
           if (data && data.ok && !data.installing) {
             clearTimeout(self._installTimer)
             self.checking = false
@@ -2366,7 +2366,10 @@ document.addEventListener('DOMContentLoaded', function () {
         self._dockObserver.observe(this.$refs.cmdWrap)
       }
 
-      const mainEs = new EventSource('/sse/elecV2P/opencode-main')
+      const sseId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
+      const sseChannel = 'opencode-main-' + sseId
+      this.sseChannel = sseChannel
+      const mainEs = new EventSource('/sse/elecV2P/' + sseChannel)
       self.sseMain = mainEs
       mainEs.onmessage = (e) => {
         try {
@@ -3159,12 +3162,21 @@ $fend('session_messages', async (data) => {
 })
 
 const runWatchdogs = {}
+const runSseChannels = {}
+const sseChannelOf = (data) => (data && data.sseChannel) || ''
+const bindSseChannel = (runId, data) => {
+  const ch = sseChannelOf(data)
+  if (runId && ch) runSseChannels[runId] = ch
+  return ch
+}
 const sseChat = (runId, obj) => {
   if (obj && obj.type !== 'done' && obj.type !== 'error') {
     const rw = runWatchdogs[runId]
     if (rw && typeof rw.kick === 'function') rw.kick()
   }
-  $ws.sse('opencode-main', JSON.stringify(Object.assign({ runId: runId }, obj)))
+  const ch = runSseChannels[runId]
+  if (!ch) return
+  $ws.sse(ch, JSON.stringify(Object.assign({ runId: runId }, obj)))
 }
 
 const runCliMode = async (data, runId, perf) => {
@@ -3433,7 +3445,8 @@ const runCliMode = async (data, runId, perf) => {
   kickWatchdog()
   aliveTimer = setInterval(() => {
     try {
-      if (typeof $ws.sseExists !== 'function' || $ws.sseExists('opencode-main')) return
+      const ch = runSseChannels[runId]
+      if (typeof $ws.sseExists !== 'function' || !ch || $ws.sseExists(ch)) return
       clearInterval(aliveTimer)
       aliveTimer = null
       try { proc.kill() } catch(e) {}
@@ -3464,6 +3477,7 @@ $fend('set_mode', async (data) => {
 $fend('start', async (data) => {
   if (!data || !data.prompt) return { error: 'prompt is required' }
   const runId = data.runId || Date.now() + '-' + Math.random().toString(36).slice(2, 8)
+  bindSseChannel(runId, data)
   const perf = { start: Date.now() }
   const serverOk = await ensureServer()
   perf.server = Date.now() - perf.start
@@ -3982,7 +3996,8 @@ if (tool.lastOutput) emitOut(lastToolOut, id, tool.lastOutput, (d) => { sseChat(
       runWatchdogs[runId].kick()
       aliveTimer = setInterval(() => {
         try {
-          if (typeof $ws.sseExists !== 'function' || $ws.sseExists('opencode-main')) return
+          const ch = runSseChannels[runId]
+      if (typeof $ws.sseExists !== 'function' || !ch || $ws.sseExists(ch)) return
           clearInterval(aliveTimer)
           aliveTimer = null
           const ab = (svcUrl && svcUrl.protocol === 'https:' ? require('https') : httpMod).request({
@@ -4094,7 +4109,7 @@ const cachedOcVersion = async (force, tries) => {
   return r
 }
 
-// 安装进度统一走 opencode-main 通道（消息带 install: true 标记），不再另开随机 SSE 通道
+// 安装进度走本次连接专属的 opencode-main-runID 通道（消息带 install: true 标记）
 $fend('ensure_opencode', async (data) => {
   const r = await cachedOcVersion(false, 2)
   if (r.ok && isOcV2(r.version)) {
@@ -4103,7 +4118,8 @@ $fend('ensure_opencode', async (data) => {
     return { ok: true, installing: false, version: version }
   }
   if (r.ok) console.log('[ensure_opencode] v1 detected, upgrading to v2:', r.version)
-  const ssePush = (obj) => { try { $ws.sse('opencode-main', JSON.stringify(Object.assign({ install: true }, obj))) } catch(e) {} }
+  const sseCh = sseChannelOf(data)
+  const ssePush = (obj) => { if (!sseCh) return; try { $ws.sse(sseCh, JSON.stringify(Object.assign({ install: true }, obj))) } catch(e) {} }
   try {
     const freeMem = require('os').freemem()
     const freeMB = Math.round(freeMem / 1024 / 1024)

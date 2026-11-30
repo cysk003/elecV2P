@@ -1127,7 +1127,6 @@
 
 <script>
   let _inited = false
-  const PI_MAIN_CH = 'pi-main'
   let notifyTimer = null
   const blockCache = new Map()
   const BLOCK_CACHE_MAX = 400
@@ -1282,7 +1281,7 @@
         ctxUsed: 0, ctxLimit: 0, ctxPct: 0, ctxModel: '',
         compacting: false, compactElapsed: 0, compactTimer: null,
         workspace: '', wsBusy: false,
-        sseHandlers: {}, switching: false,
+        sseHandlers: {}, mainCh: '', switching: false,
         providerOverlay: false, providerList: [], providerKeys: {}, providerHidden: {}, providerBusy: false,
         delHideConfirm: { show: false, name: '', provider: null },
         autoStick: true,
@@ -3119,7 +3118,7 @@
         }
         self.sseHandlers[runId] = onMsg
 
-        this.fetchFend('start', { prompt: prompt, runId: runId, session: this.sessionId, model: this.currentModel }, 120000).then((data) => {
+        this.fetchFend('start', { prompt: prompt, runId: runId, session: this.sessionId, model: this.currentModel, sseChannel: this.mainCh }, 120000).then((data) => {
           if (!data.ok) {
             flushText()
             el.errored = true; el.streaming = false
@@ -3164,7 +3163,7 @@
           last.errored = true
           last.meta = (last.meta ? last.meta + ' | ' : '') + '⏹ stopped'
         }
-        this.fetchFend('stop', { runId: runId, session: sessionId }, 15000).then((data) => {
+        this.fetchFend('stop', { runId: runId, session: sessionId, sseChannel: this.mainCh }, 15000).then((data) => {
           if (!data.ok) {
             self.showNotify('stop failed: ' + (data.error || (data.code ? 'code ' + data.code : 'unknown')), 'error')
           }
@@ -3179,7 +3178,7 @@
         const self = this
         if (!p || p.stopping || !p.runId || !p.callId) return
         p.stopping = true
-        this.fetchFend('stop_tool', { runId: p.runId, callId: p.callId }, 15000).then((data) => {
+        this.fetchFend('stop_tool', { runId: p.runId, callId: p.callId, sseChannel: this.mainCh }, 15000).then((data) => {
           if (!data || !data.ok) {
             p.stopping = false
             self.showNotify('stop command failed: ' + ((data && data.error) || 'unknown'), 'error')
@@ -3323,7 +3322,7 @@
           } catch(e) {}
         }
         this.sseHandlers[compactId] = onMsg
-        this.fetchFend('compact', { runId: compactId, session: sid, model: this.currentModel }, 600000).then((data) => {
+        this.fetchFend('compact', { runId: compactId, session: sid, model: this.currentModel, sseChannel: this.mainCh }, 600000).then((data) => {
           if (!data || data.ok === false) {
             onMsg({ type: 'error', message: (data && (data.error || data.message)) || 'compact failed' })
           }
@@ -3341,7 +3340,7 @@
         this.installLog = []
         this.installCmd = ''
         this.installProgress = 'This may take a minute'
-        // 复用 pi-main 这条 SSE，不再为安装进度单独开随机 channel
+        // 复用本次连接专属的 pi-main-runID SSE，不再为安装进度单独开随机 channel
         const onInstallMsg = (d) => {
           if (!self.installBusy) return
           if (d.type === 'cmd') {
@@ -3365,26 +3364,26 @@
             })
           }
           if (d.type === 'done' && d.version !== undefined) {
-            delete self.sseHandlers[PI_MAIN_CH]
+            delete self.sseHandlers[self.mainCh]
             self.installBusy = false
             if (d.version) self.piVersion = d.version
             self.initApp()
           }
           if (d.type === 'error') {
-            delete self.sseHandlers[PI_MAIN_CH]
+            delete self.sseHandlers[self.mainCh]
             self.installBusy = false
             self.installErr = d.content
           }
         }
-        self.sseHandlers[PI_MAIN_CH] = onInstallMsg
-        this.fetchFend('ensure_pi', { installId: PI_MAIN_CH }, 180000).then((data) => {
+        self.sseHandlers[self.mainCh] = onInstallMsg
+        this.fetchFend('ensure_pi', { installId: self.mainCh }, 180000).then((data) => {
           if (data && data.ok && !data.installing) {
-            delete self.sseHandlers[PI_MAIN_CH]
+            delete self.sseHandlers[self.mainCh]
             self.installBusy = false
             if (data.version) self.piVersion = data.version
             self.initApp()
           } else if (data && !data.ok && data.error) {
-            delete self.sseHandlers[PI_MAIN_CH]
+            delete self.sseHandlers[self.mainCh]
             self.installBusy = false
             self.installErr = data.error
           } else if (data && data.ok && data.installing) {
@@ -3394,7 +3393,7 @@
             })
           }
         }).catch(() => {
-          delete self.sseHandlers[PI_MAIN_CH]
+          delete self.sseHandlers[self.mainCh]
           self.installBusy = false
         })
       },
@@ -3570,7 +3569,9 @@
         self._dockObserver.observe(this.$refs.cmdWrap)
       }
 
-      const mainEs = new EventSource('/sse/elecV2P/pi-main')
+      const sseId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10)
+      this.mainCh = 'pi-main-' + sseId
+      const mainEs = new EventSource('/sse/elecV2P/' + this.mainCh)
       mainEs.onmessage = (e) => {
         try {
           const d = JSON.parse(e.data)
@@ -3579,8 +3580,8 @@
             if (self.sseHandlers[d.runId]) self.sseHandlers[d.runId](d)
             return
           }
-          // 安装进度事件不带 runId，统一交给 pi-main 上注册的操作 handler
-          if (self.sseHandlers[PI_MAIN_CH]) self.sseHandlers[PI_MAIN_CH](d)
+          // 安装进度事件不带 runId，统一交给当前专属通道上注册的操作 handler
+          if (self.sseHandlers[self.mainCh]) self.sseHandlers[self.mainCh](d)
         } catch(e) {}
       }
       mainEs.onerror = () => {}
@@ -3617,7 +3618,18 @@ const os = require('os')
 
 const PI_BIN = 'pi'
 const WS_KEY = 'pi_workspace'
-const APP_CH = 'pi-main'
+const runSseChannels = {}
+const sseChannelOf = (data) => (data && data.sseChannel) || ''
+const bindSseChannel = (runId, data) => {
+  const ch = sseChannelOf(data)
+  if (runId && ch) runSseChannels[runId] = ch
+  return ch
+}
+const runSse = (runId, obj) => {
+  const ch = runSseChannels[runId]
+  if (!ch) return
+  try { $ws.sse(ch, JSON.stringify(obj)) } catch(e) {}
+}
 
 const stripAnsi = (s) => { return String(s).replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '').replace(/\r/g, '') }
 
@@ -4705,6 +4717,7 @@ const killToolProcess = async (rootPid, command) => {
 $fend('start', (data) => {
   if (!data || !data.prompt) return { error: 'prompt is required' }
   const runId = data.runId || Date.now() + '-' + Math.random().toString(36).slice(2, 8)
+  bindSseChannel(runId, data)
   const cwd = getWorkDir()
   const prompt = String(data.prompt).slice(0, 5120)
   const sessionId = data.session || ''
@@ -4863,7 +4876,7 @@ $fend('start', (data) => {
   const send = (type, payload) => {
     if (type === 'text' || type === 'reasoning' || type === 'out') runHadOutput = true
     if (type !== 'done' && type !== 'error') kickWatchdog()
-    $ws.sse(APP_CH, JSON.stringify(Object.assign({ runId: runId }, payload || {}, { type: type })))
+    runSse(runId, Object.assign({ runId: runId }, payload || {}, { type: type }))
   }
   const sendRef = (line, cls) => { send('ref', { content: line, cls: cls || '' }) }
   const extractToolText = (pr) => {
@@ -5341,7 +5354,7 @@ $fend('start', (data) => {
     if (streamEnded || retrying || pronBreaking || isStopped()) {
       // stopped externally: ensure front-end clears running/retrying animation
       if (isStopped()) {
-        try { $ws.sse(APP_CH, JSON.stringify({ type: 'stop', runId })) } catch(e) {}
+        runSse(runId, { type: 'stop', runId: runId })
       }
       return
     }
@@ -5427,7 +5440,8 @@ $fend('start', (data) => {
     kickWatchdog()
     aliveTimer = setInterval(() => {
       try {
-        if (typeof $ws.sseExists !== 'function' || $ws.sseExists(APP_CH)) return
+        const ch = runSseChannels[runId]
+        if (typeof $ws.sseExists !== 'function' || !ch || $ws.sseExists(ch)) return
         clearInterval(aliveTimer)
         aliveTimer = null
         killTree(proc)
@@ -5467,6 +5481,7 @@ $fend('start', (data) => {
 
 $fend('stop', async (data) => {
   if (!data) return { ok: false }
+  bindSseChannel(data.runId, data)
   const rp = runProcs[data.runId] || $cache.get('pi_run_' + data.runId) || $cache.get('pi_compact_' + data.runId)
   if (rp) {
     // 1) 先通过模块级 registry 清掉 run 级定时器（toolHeartbeat/aliveTimer/watchdog）
@@ -5480,7 +5495,7 @@ $fend('stop', async (data) => {
     }
     // 2) 通知前端清掉 running/retrying 动画标记（前端收到后会立即调用 clearRunning）
     try {
-      $ws.sse(APP_CH, JSON.stringify({ type: 'stop', runId: data.runId }))
+      runSse(data.runId, { type: 'stop', runId: data.runId })
     } catch(e) {}
     killTree(rp)
     try { delete runProcs[data.runId] } catch(e) {}
@@ -5499,6 +5514,7 @@ $fend('stop_tool', async (data) => {
   if (!data || !data.runId || !data.callId) return { ok: false, error: 'runId and callId are required' }
   const runId = String(data.runId)
   const callId = String(data.callId)
+  bindSseChannel(runId, data)
   const reg = readPiTools(runId)
   const ent = reg[callId]
   if (!ent) return { ok: false, error: 'command is not running' }
@@ -5515,11 +5531,11 @@ $fend('stop_tool', async (data) => {
   writePiTools(runId, reg)
   const secs = Math.floor((Date.now() - (ent.started || Date.now())) / 1000)
   try {
-    $ws.sse(APP_CH, JSON.stringify({
+    runSse(runId, {
       type: 'ref', runId: runId,
       content: '⏹ stopping ' + ent.tool + ' (' + secs + 's)…',
       cls: 'tool', uid: 'run-' + callId, running: true, keepRunning: true, stop: false
-    }))
+    })
   } catch(e) {}
   return { ok: true }
 })
@@ -5530,12 +5546,13 @@ $fend('stop_tool', async (data) => {
 $fend('compact', (data) => {
   if (!data || !data.session) return { ok: false, error: 'session is required' }
   const runId = data.runId || 'compact-' + Date.now()
+  bindSseChannel(runId, data)
   const cwd = getWorkDir()
   const sessionId = String(data.session)
   const modelStr = (data.model || '').replace(/\r/g, '')
 
   const send = (type, payload) => {
-    $ws.sse(APP_CH, JSON.stringify(Object.assign({ runId: runId }, payload || {}, { type: type })))
+    runSse(runId, Object.assign({ runId: runId }, payload || {}, { type: type }))
   }
 
   // RPC mode: read JSON commands from stdin, write events/responses as JSON lines to stdout
