@@ -3009,8 +3009,6 @@
 
         let textBuf = ''
         let textFlush = null
-        let outBuf = ''
-        let outFlush = null
         let reasonBuf = ''
         let reasonFlush = null
         let curReason = null // 当前打开的 reasoning 块（HTML ref part）
@@ -3042,17 +3040,7 @@
           self.scrollReasoningBottom()
           self.scrollBottom()
         }
-        const flushOut = () => {
-          if (outFlush) { clearTimeout(outFlush); outFlush = null }
-          if (!outBuf) return
-          const lastOut = el.parts[el.parts.length - 1]
-          if (lastOut && lastOut.t === 'out') lastOut.c += outBuf
-          else el.parts.push({ t: 'out', c: outBuf })
-          outBuf = ''
-          self.scrollBottom()
-        }
         const flushText = () => {
-          flushOut()
           flushReasoning()
           if (textFlush) { clearTimeout(textFlush); textFlush = null }
           if (!textBuf) return
@@ -3903,7 +3891,6 @@ const WS_KEY = 'pi_workspace'
 const APP_CH = 'pi-main'
 
 const stripAnsi = (s) => { return String(s).replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '').replace(/\r/g, '') }
-const sleep = (ms) => { return new Promise((resolve) => { setTimeout(resolve, ms) }) }
 
 const SECRET_MASK = '***'
 const maskSecrets = (s) => {
@@ -5053,6 +5040,62 @@ $fend('start', (data) => {
   let watchdog = null
   let aliveTimer = null
   let toolHeartbeat = null
+  const stopToolHeartbeat = () => {
+    if (toolHeartbeat) { clearInterval(toolHeartbeat); toolHeartbeat = null }
+    if (runTimers[runId]) runTimers[runId].toolHeartbeat = null
+  }
+  // 只有真的有工具在跑才启动 1s 心跳；纯文本 run 不再空转。
+  // 超时检测、10s 计时行、30s Stop 按钮、输出补发逻辑全部保持不变。
+  const startToolHeartbeat = () => {
+    if (toolHeartbeat || streamEnded || !Object.keys(runningTools).length) return
+    toolHeartbeat = setInterval(() => {
+      if (streamEnded) { stopToolHeartbeat(); return }
+      const now = Date.now()
+      for (const id in runningTools) {
+        const rt = runningTools[id]
+        // hard per-tool timeout: if a single tool call exceeds MAX_TOOL_MS, it's wedged
+        // (e.g. a daemon-spawning command that never closes its output pipe). Recover instead
+        // of hanging forever: notify, drop the entry, and relaunch a fresh pi process.
+        if (!rt.wedged && now - rt.started > MAX_TOOL_MS) {
+          rt.wedged = true
+          const sig = String(rt.arg || '').slice(0, 200)
+          const secs = Math.floor((now - rt.started) / 1000)
+          if (wedgedTools.has(sig)) {
+            // same command already timed out once this run — likely poisoned (leaks a daemon).
+            // stop instead of looping: fail the run.
+            sendRef('✗ tool "' + rt.tool + '" timed out again (' + secs + 's) — appears unkillable (background process), stopping', 'tool')
+            fail('Tool "' + rt.tool + '" timed out twice and may leave a background process running')
+            return
+          }
+          wedgedTools.add(sig)
+          sendRef('✗ tool "' + rt.tool + '" timed out (' + secs + 's) — killing pi and resuming so the chat isn\'t stuck', 'tool')
+          delete runningTools[id]
+          relaunch()
+          return
+        }
+        // 计时行：同一 uid 原地刷新（不再每 15s 追加一行），超过 30s 后附带单独停止按钮
+        const secs = Math.floor((now - rt.started) / 1000)
+        if (secs >= 10) {
+          const firstTimer = !timerShown[id]
+          timerShown[id] = true
+          const canStop = secs >= 30 && /bash|shell|exec/i.test(String(rt.tool || ''))
+          const refPayload = {
+            content: '◈ ' + rt.tool + ' running (' + secs + 's)',
+            cls: 'tool', uid: 'run-' + id, running: true,
+            stop: canStop, callId: canStop ? id : undefined
+          }
+          // 第一次出现时让前端清掉原工具行上的运行点；之后的原地刷新保留各自工具的点
+          if (!firstTimer) refPayload.keepRunning = true
+          send('ref', refPayload)
+          rt.lastUpdate = now
+        }
+        if (rt.lastOutput) emitOut(id, maskSecrets(rt.lastOutput), (d) => { send('out', { content: d }) })
+      }
+      if (!Object.keys(runningTools).length) stopToolHeartbeat()
+    }, 1000)
+    runTimers[runId] = runTimers[runId] || {}
+    runTimers[runId].toolHeartbeat = toolHeartbeat
+  }
 
   const kickWatchdog = () => {
     if (watchdog) clearTimeout(watchdog)
@@ -5115,9 +5158,9 @@ $fend('start', (data) => {
     streamEnded = true
     if (watchdog) clearTimeout(watchdog)
     if (aliveTimer) clearInterval(aliveTimer)
-    if (toolHeartbeat) clearInterval(toolHeartbeat)
-    watchdog = null; aliveTimer = null; toolHeartbeat = null
-    if (runTimers[runId]) { runTimers[runId].watchdog = null; runTimers[runId].aliveTimer = null; runTimers[runId].toolHeartbeat = null }
+    stopToolHeartbeat()
+    watchdog = null; aliveTimer = null
+    if (runTimers[runId]) { runTimers[runId].watchdog = null; runTimers[runId].aliveTimer = null }
     try { delete runProcs[runId] } catch(e) {} try { $cache.delete('pi_run_' + runId) } catch(e) {}
     try { $cache.delete('pi_stop_' + runId) } catch(e) {}
     try { $cache.delete(piToolsKey(runId)) } catch(e) {}
@@ -5130,9 +5173,9 @@ $fend('start', (data) => {
     streamEnded = true
     if (watchdog) clearTimeout(watchdog)
     if (aliveTimer) clearInterval(aliveTimer)
-    if (toolHeartbeat) clearInterval(toolHeartbeat)
-    watchdog = null; aliveTimer = null; toolHeartbeat = null
-    if (runTimers[runId]) { runTimers[runId].watchdog = null; runTimers[runId].aliveTimer = null; runTimers[runId].toolHeartbeat = null }
+    stopToolHeartbeat()
+    watchdog = null; aliveTimer = null
+    if (runTimers[runId]) { runTimers[runId].watchdog = null; runTimers[runId].aliveTimer = null }
     try { delete runProcs[runId] } catch(e) {} try { $cache.delete('pi_run_' + runId) } catch(e) {}
     try { $cache.delete('pi_stop_' + runId) } catch(e) {}
     try { $cache.delete(piToolsKey(runId)) } catch(e) {}
@@ -5254,6 +5297,7 @@ $fend('start', (data) => {
         sendRef(ref.c, ref.cls)
       }
       runningTools[callId] = { tool: ev.toolName || 'tool', arg: arg, started: Date.now(), lastUpdate: Date.now(), lastOutput: '' }
+      startToolHeartbeat()
       try {
         const reg = readPiTools(runId)
         reg[callId] = { tool: ev.toolName || 'tool', arg: arg, started: runningTools[callId].started }
@@ -5277,6 +5321,7 @@ $fend('start', (data) => {
       const callId = ev.toolCallId || ev.toolName
       const rt = runningTools[callId] || {}
       delete runningTools[callId]
+      if (!Object.keys(runningTools).length) stopToolHeartbeat()
       const tname = ev.toolName || 'tool'
       let stopped = false
       try {
@@ -5633,53 +5678,10 @@ $fend('start', (data) => {
         fail('client disconnected')
       } catch(e) {}
     }, 15000)
-    toolHeartbeat = setInterval(() => {
-      if (streamEnded) { clearInterval(toolHeartbeat); return }
-      const now = Date.now()
-      for (const id in runningTools) {
-        const rt = runningTools[id]
-        // hard per-tool timeout: if a single tool call exceeds MAX_TOOL_MS, it's wedged
-        // (e.g. a daemon-spawning command that never closes its output pipe). Recover instead
-        // of hanging forever: notify, drop the entry, and relaunch a fresh pi process.
-        if (!rt.wedged && now - rt.started > MAX_TOOL_MS) {
-          rt.wedged = true
-          const sig = String(rt.arg || '').slice(0, 200)
-          const secs = Math.floor((now - rt.started) / 1000)
-          if (wedgedTools.has(sig)) {
-            // same command already timed out once this run — likely poisoned (leaks a daemon).
-            // stop instead of looping: fail the run.
-            sendRef('✗ tool "' + rt.tool + '" timed out again (' + secs + 's) — appears unkillable (background process), stopping', 'tool')
-            fail('Tool "' + rt.tool + '" timed out twice and may leave a background process running')
-            return
-          }
-          wedgedTools.add(sig)
-          sendRef('✗ tool "' + rt.tool + '" timed out (' + secs + 's) — killing pi and resuming so the chat isn\'t stuck', 'tool')
-          delete runningTools[id]
-          relaunch()
-          return
-        }
-        // 计时行：同一 uid 原地刷新（不再每 15s 追加一行），超过 30s 后附带单独停止按钮
-        const secs = Math.floor((now - rt.started) / 1000)
-        if (secs >= 10) {
-          const firstTimer = !timerShown[id]
-          timerShown[id] = true
-          const canStop = secs >= 30 && /bash|shell|exec/i.test(String(rt.tool || ''))
-          const refPayload = {
-            content: '◈ ' + rt.tool + ' running (' + secs + 's)',
-            cls: 'tool', uid: 'run-' + id, running: true,
-            stop: canStop, callId: canStop ? id : undefined
-          }
-          // 第一次出现时让前端清掉原工具行上的运行点；之后的原地刷新保留各自工具的点
-          if (!firstTimer) refPayload.keepRunning = true
-          send('ref', refPayload)
-          rt.lastUpdate = now
-        }
-        if (rt.lastOutput) emitOut(id, maskSecrets(rt.lastOutput), (d) => { send('out', { content: d }) })
-      }
-    }, 1000)
     runTimers[runId] = runTimers[runId] || {}
     runTimers[runId].aliveTimer = aliveTimer
-    runTimers[runId].toolHeartbeat = toolHeartbeat
+    // relaunch 后若还有未结束的工具，恢复心跳；纯文本 run 不启动
+    if (Object.keys(runningTools).length) startToolHeartbeat()
     return proc
   }
 
@@ -5691,8 +5693,8 @@ $fend('start', (data) => {
     killTree(proc)
     try { delete runProcs[runId] } catch(e) {} try { $cache.delete('pi_run_' + runId) } catch(e) {}
     if (aliveTimer) { clearInterval(aliveTimer); aliveTimer = null }
-    if (toolHeartbeat) { clearInterval(toolHeartbeat); toolHeartbeat = null }
-    if (runTimers[runId]) { runTimers[runId].aliveTimer = null; runTimers[runId].toolHeartbeat = null }
+    stopToolHeartbeat()
+    if (runTimers[runId]) runTimers[runId].aliveTimer = null
     setTimeout(() => {
       pronBreaking = false
       if (streamEnded || isStopped()) return
